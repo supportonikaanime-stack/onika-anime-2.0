@@ -192,8 +192,17 @@ async function persistCloudLibraryEntry(animeId) {
 }
 async function loadCloudLibrary(user) {
   const epoch = ++authSyncEpoch;
-  const { data: rows, error } = await supabase.from("user_lists")
-    .select("anime_id,status,rating").eq("user_id", user.id).limit(500);
+  const [profileResult, listResult] = await Promise.all([
+    supabase.from("users").select("name").eq("id", user.id).maybeSingle(),
+    supabase.from("user_lists").select("anime_id,status,rating").eq("user_id", user.id).limit(500)
+  ]);
+  if (activeUser?.id !== user.id || epoch !== authSyncEpoch) return;
+  if (typeof profileResult.data?.name === "string" && profileResult.data.name.trim()) {
+    profile = { name: profileResult.data.name.trim().slice(0, 32) };
+    persist(STORAGE.profile, profile, libraryState);
+    renderProfile();
+  }
+  const { data: rows, error } = listResult;
   if (error || activeUser?.id !== user.id || epoch !== authSyncEpoch) {
     if (error && activeUser?.id === user.id) libraryState.textContent = "Не удалось загрузить коллекцию из аккаунта. Локальные данные сохранены.";
     return;
@@ -338,7 +347,7 @@ function createCard(anime, { inLibrary = false } = {}) {
   if (anime.episodes) parts.push(`${anime.episodes} сер.`);
   meta.textContent = parts.join(" · ") || "Данные Shikimori";
   body.append(meta, createLibraryControls(anime));
-  if (anime.url) {
+  if (anime.id) {
     const details = document.createElement("a");
     details.className = "card-details-link";
     details.href = `./anime.html?id=${encodeURIComponent(anime.id)}`;
