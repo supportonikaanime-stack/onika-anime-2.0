@@ -331,6 +331,8 @@ function updatePagination(totalItems) {
   nextButton.disabled = totalItems < PAGE_SIZE;
 }
 async function loadCatalog({ page = 1, query = currentQuery } = {}) {
+  clearTimeout(filterChangeTimer);
+  filterChangeTimer = null;
   cancelRandomRequest();
   activeController?.abort();
   const controller = new AbortController();
@@ -409,6 +411,8 @@ for (const filter of [kindFilter, statusFilter, scoreFilter, orderFilter]) {
   });
 }
 resetFiltersButton.addEventListener("click", () => {
+  clearTimeout(filterChangeTimer);
+  filterChangeTimer = null;
   kindFilter.value = "";
   statusFilter.value = "";
   scoreFilter.value = "";
@@ -421,6 +425,8 @@ previousButton.addEventListener("click", () => {
 });
 nextButton.addEventListener("click", () => loadCatalog({ page: currentPage + 1 }));
 randomButton.addEventListener("click", async () => {
+  clearTimeout(filterChangeTimer);
+  filterChangeTimer = null;
   activeController?.abort();
   activeController = null;
   delete state.dataset.loading;
