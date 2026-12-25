@@ -202,7 +202,7 @@ async function loadCloudLibrary(user) {
   const merged = new Map(library.map(entry => [String(entry.anime.id), entry]));
   for (const row of rows || []) {
     const id = String(row.anime_id || "").replace(/^shikimori_/, "");
-    if (!/^[1-9]\\d{0,14}$/.test(id)) continue;
+    if (!/^[1-9]\d{0,14}$/.test(id)) continue;
     cloudIds.add(id);
     const existing = merged.get(id);
     const anime = existing?.anime || await getAnimeById(id).catch(() => null);
