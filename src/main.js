@@ -96,7 +96,7 @@ function cancelRandomRequest() {
   randomController?.abort();
   randomController = null;
   randomButton.disabled = false;
-  randomButton.innerHTML = '<span aria-hidden="true">✳</span> Удиви меня';
+  randomButton.textContent = "✳ Удиви меня";
 }
 
 function createPoster(anime, className = "anime-poster") {
