@@ -830,3 +830,190 @@ footer{border-color:var(--line)}
 @media(prefers-reduced-motion:reduce){
  *,*::before,*::after{transition-duration:.01ms!important;animation-duration:.01ms!important}
 }
+
+
+/* Final responsive polish: keep the dark streaming palette when the saved theme is dark. */
+html[data-theme="dark"]{
+  color-scheme:dark;
+  --bg:#0b0713;--bg-soft:#120b1d;--panel:#171024;--panel-2:#21142f;
+  --text:#fbf7ff;--muted:#b7a9c7;--muted-2:#83748f;
+  --accent:#ec45c8;--accent-strong:#ff72dc;
+  --line:rgba(224,169,255,.15);--line-strong:rgba(224,169,255,.3);
+  --shadow:0 22px 65px rgba(0,0,0,.45);
+}
+html[data-theme="dark"] body:before{
+  background:
+    radial-gradient(ellipse at 68% 0%,rgba(143,39,190,.18),transparent 42%),
+    radial-gradient(ellipse at 0% 50%,rgba(59,32,113,.12),transparent 38%),
+    linear-gradient(180deg,#10091a 0%,#0b0713 60%,#0b0812 100%);
+}
+html[data-theme="dark"] .topbar{
+  background:rgba(15,9,23,.9);
+  border-color:var(--line);
+}
+html[data-theme="dark"] .profile-shortcut,
+html[data-theme="dark"] .settings-shortcut,
+html[data-theme="dark"] .auth-shortcut,
+html[data-theme="dark"] .search,
+html[data-theme="dark"] .anime-card,
+html[data-theme="dark"] .profile-card,
+html[data-theme="dark"] .settings-card,
+html[data-theme="dark"] .stat-card,
+html[data-theme="dark"] .secondary-button,
+html[data-theme="dark"] .filter-chip,
+html[data-theme="dark"] .remove-button,
+html[data-theme="dark"] .catalog-filters select,
+html[data-theme="dark"] .reset-filters{
+  background:#171024;
+  color:var(--text);
+  border-color:var(--line);
+}
+html[data-theme="dark"] .anime-card h3{color:var(--text)}
+html[data-theme="dark"] .anime-card p{color:var(--muted)}
+html[data-theme="dark"] .source-pill{background:#171024;color:var(--muted)}
+html[data-theme="dark"] .local-pill{
+  background:rgba(236,69,200,.1);
+  color:#ff9ae6;
+  border-color:rgba(236,69,200,.25);
+}
+html[data-theme="dark"] .settings-card input:not([type=checkbox]),
+html[data-theme="dark"] .settings-card select,
+html[data-theme="dark"] .auth-form input,
+html[data-theme="dark"] .episode-button{
+  background:#100a19;
+  color:var(--text);
+  border-color:var(--line-strong);
+}
+html[data-theme="dark"] .notice{
+  background:#24142a;
+  border-color:rgba(236,69,200,.2);
+  color:#d5b6d2;
+}
+html[data-theme="dark"] .setting-icon{
+  background:rgba(236,69,200,.12);
+  color:#f47bdc;
+}
+html[data-theme="dark"] .nav-link.is-active:after{
+  background:#ed48ca;
+  box-shadow:0 0 13px rgba(237,72,202,.7);
+}
+@media(max-width:760px){
+  body{padding-bottom:calc(88px + env(safe-area-inset-bottom,0px))}
+  .topbar{
+    height:58px;
+    min-height:58px;
+    padding:8px 14px;
+    gap:8px;
+  }
+  .topbar nav{
+    position:fixed;
+    left:max(9px,env(safe-area-inset-left));
+    right:max(9px,env(safe-area-inset-right));
+    bottom:calc(9px + env(safe-area-inset-bottom,0px));
+    z-index:100;
+    display:grid;
+    grid-template-columns:repeat(5,minmax(0,1fr));
+    gap:3px;
+    height:66px;
+    padding:6px;
+    border:1px solid rgba(235,130,225,.24);
+    border-radius:17px;
+    background:rgba(19,11,29,.94);
+    -webkit-backdrop-filter:blur(24px);
+    backdrop-filter:blur(24px);
+    box-shadow:0 12px 42px rgba(0,0,0,.55);
+  }
+  .topbar nav .nav-link{
+    height:100%;
+    min-width:0;
+    display:flex;
+    flex-direction:column;
+    justify-content:center;
+    align-items:center;
+    gap:4px;
+    padding:2px;
+    border-radius:11px;
+    font-size:8px;
+    line-height:1.15;
+    font-weight:700;
+    color:#9e8eaa;
+    white-space:normal;
+    text-align:center;
+  }
+  .topbar nav .nav-link:before{
+    font-size:17px;
+    line-height:1;
+    font-family:system-ui,sans-serif;
+  }
+  .topbar nav .nav-link[data-view="home"]:before{content:"⌂"}
+  .topbar nav .nav-link[data-view="catalog"]:before{content:"⌕"}
+  .topbar nav .nav-link[data-view="collection"]:before{content:"▤"}
+  .topbar nav .nav-link[data-view="profile"]:before{content:"◉"}
+  .topbar nav .nav-link[data-view="settings"]:before{content:"⚙"}
+  .topbar nav .nav-link.is-active{
+    background:rgba(236,69,200,.15);
+    color:#ff9ce9;
+  }
+  .topbar nav .nav-link.is-active:after{display:none}
+  .topbar-actions{gap:6px}
+  .profile-shortcut{
+    width:34px;
+    height:34px;
+    padding:0;
+    justify-content:center;
+    font-size:0;
+  }
+  .profile-shortcut-avatar{width:26px;height:26px}
+  .auth-shortcut{height:34px;padding:0 9px;font-size:9px}
+  .settings-shortcut{display:none}
+  .featured{padding:12px 10px 0}
+  .featured-content{
+    min-height:490px;
+    grid-template-columns:minmax(0,1fr);
+    align-content:start;
+    padding:24px 20px 210px;
+    border-radius:15px;
+  }
+  .featured-content:before{
+    background:linear-gradient(180deg,rgba(13,7,20,.95) 0%,rgba(18,8,27,.78) 44%,rgba(18,8,27,.12) 100%);
+  }
+  .featured h1{font-size:clamp(31px,9vw,45px);max-width:420px}
+  .featured-meta{font-size:11px;max-width:330px}
+  .featured-art{
+    position:absolute;
+    inset:auto 0 0 auto;
+    width:100%;
+    height:235px;
+    opacity:.96;
+    justify-content:flex-end;
+    padding-right:24px;
+  }
+  .featured-poster{max-width:148px;height:205px;transform:rotate(3deg)}
+  .section{padding:48px 12px 8px}
+  .section-heading{gap:10px}
+  .grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+  .anime-card{border-radius:10px}
+  .anime-card-body{padding:8px}
+  .anime-card h3{font-size:11px;min-height:30px}
+  .anime-card p{font-size:9px}
+  .detail-page,.watch-page{padding:20px 12px calc(110px + env(safe-area-inset-bottom,0px))}
+  .detail-hero{grid-template-columns:112px minmax(0,1fr);gap:14px}
+  .detail-poster{width:112px}
+  .detail-copy h1{font-size:24px}
+  .watch-layout{grid-template-columns:minmax(0,1fr)}
+  .episode-list{max-height:300px}
+  .auth-page{padding:24px 12px calc(100px + env(safe-area-inset-bottom,0px))}
+  footer{margin-top:55px;padding-bottom:110px}
+}
+@media(max-width:380px){
+  .brand-word{font-size:11px}
+  .brand-mark{width:27px;height:27px}
+  .topbar nav{left:6px;right:6px}
+  .topbar nav .nav-link{font-size:7px}
+}
+@media(prefers-reduced-motion:reduce){
+  *,*::before,*::after{
+    transition-duration:.01ms!important;
+    animation-duration:.01ms!important;
+  }
+}
