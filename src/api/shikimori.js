@@ -126,11 +126,19 @@ export async function getAnimeById(id, { signal } = {}) {
   else signal?.addEventListener("abort", abortFromCaller, { once: true });
   const timeoutId = setTimeout(() => controller.abort(new DOMException("Request timed out", "TimeoutError")), REQUEST_TIMEOUT_MS);
   try {
-    const response = await fetch(`${API_BASE}/${safeId}`, {
-      headers: { Accept: "application/json" },
-      credentials: "omit",
-      signal: controller.signal
-    });
+    let response;
+    try {
+      response = await fetch(`${API_BASE}/${safeId}`, {
+        headers: { Accept: "application/json" },
+        credentials: "omit",
+        signal: controller.signal
+      });
+    } catch (error) {
+      if (signal?.aborted) throw error;
+      throw new Error(controller.signal.aborted
+        ? "Shikimori не ответил за 12 секунд. Попробуй ещё раз."
+        : "Не удалось связаться с Shikimori. Проверь подключение к интернету.", { cause: error });
+    }
     if (!response.ok) throw new Error(response.status === 404
       ? "Аниме не найдено."
       : `Не удалось загрузить карточку аниме (HTTP ${response.status}).`);
@@ -146,17 +154,33 @@ export async function getAnimeById(id, { signal } = {}) {
 
 export async function getAnimeDetails(id, { signal } = {}) {
   const anime = await getAnimeById(id, { signal });
-  const response = await fetch(`${API_BASE}/${encodeURIComponent(String(id))}/screenshots`, {
-    headers: { Accept: "application/json" },
-    credentials: "omit",
-    signal
-  });
-  if (!response.ok) return { ...anime, screenshots: [] };
-  const payload = await response.json().catch(() => []);
-  const screenshots = Array.isArray(payload)
-    ? payload.map(item => safeImageUrl(item?.original || item?.x166 || item?.url || "")).filter(Boolean).slice(0, 12)
-    : [];
-  return { ...anime, screenshots };
+  const controller = new AbortController();
+  const abortFromCaller = () => controller.abort(signal?.reason);
+  if (signal?.aborted) abortFromCaller();
+  else signal?.addEventListener("abort", abortFromCaller, { once: true });
+  const timeoutId = setTimeout(() => controller.abort(new DOMException("Request timed out", "TimeoutError")), 8000);
+  try {
+    let response;
+    try {
+      response = await fetch(`${API_BASE}/${encodeURIComponent(String(id))}/screenshots`, {
+        headers: { Accept: "application/json" },
+        credentials: "omit",
+        signal: controller.signal
+      });
+    } catch (error) {
+      if (signal?.aborted) throw error;
+      return { ...anime, screenshots: [] };
+    }
+    if (!response.ok) return { ...anime, screenshots: [] };
+    const payload = await response.json().catch(() => []);
+    const screenshots = Array.isArray(payload)
+      ? payload.map(item => safeImageUrl(item?.original || item?.x166 || item?.url || "")).filter(Boolean).slice(0, 12)
+      : [];
+    return { ...anime, screenshots };
+  } finally {
+    clearTimeout(timeoutId);
+    signal?.removeEventListener("abort", abortFromCaller);
+  }
 }
 
 export async function searchAnime(query, { signal, page = 1, limit = 12, kind = "", status = "", score = "", order = "popularity" } = {}) {
