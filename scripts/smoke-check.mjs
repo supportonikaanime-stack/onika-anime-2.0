@@ -1,0 +1,51 @@
+const API_BASE = (process.env.ONIKA_API_BASE || "https://onika-public-api.support-onikaanime.workers.dev").replace(/\/$/, "");
+const SITE_BASE = (process.env.ONIKA_SITE_BASE || "https://supportonikaanime-stack.github.io/onika-anime-2.0/").replace(/\/$/, "") + "/";
+const timeout = () => AbortSignal.timeout(10000);
+
+async function fetchWithRetry(url, attempts = 3) {
+  let lastError;
+  for (let attempt = 0; attempt < attempts; attempt++) {
+    try {
+      const response = await fetch(url, { signal: timeout(), redirect: "error" });
+      if (response.ok || response.status !== 404 || attempt === attempts - 1) return response;
+      await new Promise(resolve => setTimeout(resolve, 1000 * (attempt + 1)));
+    } catch (error) {
+      lastError = error;
+      if (attempt === attempts - 1) throw error;
+      await new Promise(resolve => setTimeout(resolve, 1000 * (attempt + 1)));
+    }
+  }
+  throw lastError || new Error("Smoke request failed.");
+}
+
+const pages = [
+  ["", "ONIKA"],
+  ["catalog.html", "catalog-results"],
+  ["collection.html", "library-results"],
+  ["profile.html", "profile-heading"],
+  ["settings.html", "settings-form"],
+  ["anime.html", "anime-detail"],
+  ["watch.html", "watch-video"],
+  ["auth.html", "login-form"]
+];
+for (const [path, marker] of pages) {
+  const response = await fetchWithRetry(new URL(path, SITE_BASE));
+  if (!response.ok) throw new Error(`Page ${path || "/"} returned HTTP ${response.status}`);
+  const html = await response.text();
+  if (!html.includes(marker)) throw new Error(`Page ${path || "/"} is missing expected marker ${marker}`);
+  console.log(`OK page ${path || "/"}: HTTP ${response.status}`);
+}
+
+const healthResponse = await fetchWithRetry(new URL("/health", API_BASE));
+if (!healthResponse.ok) throw new Error(`API health returned HTTP ${healthResponse.status}`);
+const health = await healthResponse.json();
+if (health?.ok !== true || health?.service !== "onika-public-api") throw new Error("Unexpected API health payload.");
+console.log("OK API health");
+
+const catalogUrl = new URL("/api/animes", API_BASE);
+catalogUrl.search = new URLSearchParams({ page: "1", limit: "1", order: "popularity", censored: "true" });
+const catalogResponse = await fetchWithRetry(catalogUrl);
+if (!catalogResponse.ok) throw new Error(`Catalog API returned HTTP ${catalogResponse.status}`);
+const catalog = await catalogResponse.json();
+if (!Array.isArray(catalog)) throw new Error("Catalog API did not return an array.");
+console.log(`OK catalog API: ${catalog.length} item(s)`);
