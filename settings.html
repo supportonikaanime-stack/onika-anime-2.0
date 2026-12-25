@@ -1,0 +1,175 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#0b0912">
+  <meta name="description" content="OnikaAnime — открывай новые миры, собирай свою коллекцию и следи за просмотренным.">
+  <title>Главная · OnikaAnime</title>
+  <link rel="preconnect" href="https://shikimori.one" crossorigin>
+  <link rel="stylesheet" href="./src/styles.css">
+  <script type="module" src="./src/main.js"></script>
+</head>
+<body data-page="home">
+  <div class="ambient ambient-one" aria-hidden="true"></div>
+  <div class="ambient ambient-two" aria-hidden="true"></div>
+  <header class="topbar">
+    <a class="brand" href="./index.html" aria-label="OnikaAnime, главная">
+      <span class="brand-mark" aria-hidden="true">O</span>
+      <span class="brand-word">ONIKA<span>ANIME</span></span>
+    </a>
+    <nav aria-label="Основная навигация">
+      <a href="./index.html" data-view="home" class="nav-link is-active">Главная</a>
+      <a href="./catalog.html" data-view="catalog" class="nav-link">Каталог</a>
+      <a href="./collection.html" data-view="collection" class="nav-link">Моя коллекция</a>
+    </nav>
+    <div class="topbar-actions">
+      <a class="profile-shortcut" href="./profile.html"><span class="profile-shortcut-avatar" id="header-avatar">O</span><span>Мой профиль</span></a>
+      <a class="settings-shortcut" href="./settings.html" aria-label="Настройки" title="Настройки">⚙</a>
+    </div>
+  </header>
+
+  <main id="app">
+    <section class="featured" id="home">
+      <div id="featured-content" class="featured-content">
+        <div class="featured-copy">
+          <span class="hero-kicker"><span class="live-dot"></span> ТВОЯ ВСЕЛЕННАЯ АНИМЕ</span>
+          <p class="eyebrow">ONIKAANIME ORIGINAL</p>
+          <h1>Истории, в которые хочется <em>вернуться.</em></h1>
+          <p class="featured-meta">Собирай коллекцию, находи новые миры и продолжай смотреть в своём ритме.</p>
+          <a class="primary hero-fallback-action" href="./catalog.html">Исследовать каталог <span aria-hidden="true">↗</span></a>
+        </div>
+      </div>
+      <div class="hero-bottom">
+        <div class="hero-actions">
+          <button id="random-anime" class="secondary-button" type="button"><span aria-hidden="true">✳</span> Удиви меня</button>
+          <a class="text-link" href="./catalog.html">Смотреть каталог <span aria-hidden="true">↓</span></a>
+        </div>
+        <span class="hero-caption">ТВОЯ СЛЕДУЮЩАЯ ИСТОРИЯ НАЧИНАЕТСЯ ЗДЕСЬ</span>
+      </div>
+    </section>
+
+    <section class="section catalog-section" id="catalog">
+      <div class="section-heading">
+        <div>
+          <p class="eyebrow">ПОИСК СВОЕЙ ИСТОРИИ</p>
+          <h2 id="catalog-title">Популярное сейчас<span class="heading-period">.</span></h2>
+          <p class="section-description">Большие истории, культовые герои и новые открытия.</p>
+        </div>
+        <span class="source-pill"><span class="source-dot"></span> Каталог Shikimori</span>
+      </div>
+      <form id="search-form" class="search">
+        <span class="search-icon" aria-hidden="true">⌕</span>
+        <label class="sr-only" for="anime-search">Название аниме</label>
+        <input id="anime-search" type="search" placeholder="Название аниме, например, «Атака титанов»" autocomplete="off">
+        <button type="submit">Найти <span aria-hidden="true">↗</span></button>
+      </form>
+      <div class="catalog-filters" aria-label="Фильтры каталога">
+        <label><span>Формат</span><select id="filter-kind"><option value="">Любой формат</option><option value="tv">ТВ-сериал</option><option value="movie">Фильм</option><option value="ova">OVA</option><option value="ona">ONA</option><option value="special">Спецвыпуск</option></select></label>
+        <label><span>Статус</span><select id="filter-status"><option value="">Любой статус</option><option value="ongoing">Выходит</option><option value="released">Вышло</option><option value="anons">Анонс</option></select></label>
+        <label><span>Оценка от</span><select id="filter-score"><option value="">Любая</option><option value="9">9+</option><option value="8">8+</option><option value="7">7+</option><option value="6">6+</option></select></label>
+        <label><span>Сортировка</span><select id="filter-order"><option value="popularity">Популярность</option><option value="ranked">Рейтинг</option><option value="aired_on">Дата выхода</option><option value="episodes">Число серий</option><option value="name">По названию</option></select></label>
+        <button id="reset-filters" class="reset-filters" type="button">Сбросить</button>
+      </div>
+      <div class="catalog-toolbar">
+        <span id="catalog-state" class="state" role="status" aria-live="polite">Загружаем каталог…</span>
+        <span class="catalog-hint">Обложки и рейтинги обновляются из Shikimori</span>
+      </div>
+      <div id="catalog-results" class="grid" aria-live="polite"></div>
+      <div id="pagination" class="pagination" hidden>
+        <button id="page-prev" class="secondary-button" type="button">← Назад</button>
+        <span id="page-indicator" aria-live="polite">Страница 1</span>
+        <button id="page-next" class="secondary-button" type="button">Дальше →</button>
+      </div>
+    </section>
+
+    <section class="section my-section" id="my">
+      <div class="section-heading">
+        <div>
+          <p class="eyebrow">ТОЛЬКО ТВОЁ</p>
+          <h2>Моя коллекция<span class="heading-period">.</span></h2>
+          <p class="section-description">Всё, что уже стало частью твоей аниме-истории.</p>
+        </div>
+        <span class="source-pill local-pill">✦ Личная библиотека</span>
+      </div>
+      <div class="library-filters" id="library-filters" aria-label="Фильтр личной библиотеки">
+        <button type="button" class="filter-chip is-active" data-status="all">Всё</button>
+        <button type="button" class="filter-chip" data-status="favorite">♥ Избранное</button>
+        <button type="button" class="filter-chip" data-status="watching">Смотрю</button>
+        <button type="button" class="filter-chip" data-status="completed">Просмотрено</button>
+        <button type="button" class="filter-chip" data-status="planned">В планах</button>
+        <button type="button" class="filter-chip" data-status="dropped">Не моё</button>
+      </div>
+      <p id="library-state" class="state library-state">Добавляй аниме в свою библиотеку из карточек каталога.</p>
+      <div id="library-results" class="grid"></div>
+    </section>
+
+    <section class="section account-section" id="profile">
+      <div class="section-heading">
+        <div>
+          <p class="eyebrow">ТВОЯ ONIKA-ИСТОРИЯ</p>
+          <h2>Профиль<span class="heading-period">.</span></h2>
+          <p class="section-description">Твоя коллекция, твой вкус, твоя история.</p>
+        </div>
+        <span class="source-pill local-pill">Локальный профиль</span>
+      </div>
+      <div class="profile-layout">
+        <div class="profile-card">
+          <div class="avatar" id="profile-avatar" aria-hidden="true">O</div>
+          <div class="profile-identity"><span class="profile-overline">ПОЛЬЗОВАТЕЛЬ ONIKA</span><h3 id="profile-heading">Аниме-зритель</h3><p class="muted">Профиль этого браузера</p></div>
+          <span class="profile-spark" aria-hidden="true">✦</span>
+        </div>
+        <form id="profile-form" class="settings-card profile-edit-card">
+          <div class="form-heading"><span class="eyebrow">ПЕРСОНАЛИЗАЦИЯ</span><h3>Как тебя называть?</h3></div>
+          <label for="profile-name">Отображаемое имя</label>
+          <input id="profile-name" name="name" maxlength="32" autocomplete="nickname" required>
+          <button class="primary-button" type="submit">Сохранить профиль <span aria-hidden="true">↗</span></button>
+          <p id="profile-state" class="form-note" role="status" aria-live="polite">Имя пока хранится только на этом устройстве.</p>
+        </form>
+      </div>
+      <h3 class="subheading">Твоя статистика</h3>
+      <div class="stats-grid" id="profile-stats">
+        <div class="stat-card"><span class="stat-icon">▦</span><strong id="stat-total">0</strong><span>В коллекции</span></div>
+        <div class="stat-card"><span class="stat-icon">◉</span><strong id="stat-watching">0</strong><span>Смотрю</span></div>
+        <div class="stat-card"><span class="stat-icon">✓</span><strong id="stat-completed">0</strong><span>Просмотрено</span></div>
+        <div class="stat-card"><span class="stat-icon">♥</span><strong id="stat-favorite">0</strong><span>Избранное</span></div>
+        <div class="stat-card"><span class="stat-icon">★</span><strong id="stat-rating">—</strong><span>Средняя оценка</span></div>
+      </div>
+    </section>
+
+    <section class="section account-section settings-section" id="settings">
+      <div class="section-heading">
+        <div>
+          <p class="eyebrow">ПРОСТРАНСТВО ПОД ТЕБЯ</p>
+          <h2>Настройки<span class="heading-period">.</span></h2>
+          <p class="section-description">Небольшие детали, из которых складывается комфорт.</p>
+        </div>
+        <span class="source-pill local-pill">Настройки браузера</span>
+      </div>
+      <form id="settings-form" class="settings-card settings-form">
+        <div class="setting-row">
+          <div class="setting-icon">◐</div>
+          <div class="setting-copy"><label for="theme-setting">Тема оформления</label><p class="muted">Выбери атмосферу интерфейса.</p></div>
+          <select id="theme-setting" name="theme"><option value="dark">Тёмная</option><option value="light">Светлая</option></select>
+        </div>
+        <div class="setting-row">
+          <div class="setting-icon">▶</div>
+          <div class="setting-copy"><label for="autoplay-setting">Автовоспроизведение</label><p class="muted">Предпочтение для будущего видеоплеера.</p></div>
+          <input id="autoplay-setting" name="autoplay" type="checkbox">
+        </div>
+        <div class="setting-row">
+          <div class="setting-icon">◇</div>
+          <div class="setting-copy"><label for="private-setting">Приватный профиль</label><p class="muted">Локальное предпочтение приватности.</p></div>
+          <input id="private-setting" name="privateProfile" type="checkbox">
+        </div>
+        <div class="settings-submit">
+          <button class="primary-button" type="submit">Сохранить настройки <span aria-hidden="true">↗</span></button>
+          <p id="settings-state" class="form-note" role="status" aria-live="polite">Настройки действуют в этом браузере.</p>
+        </div>
+      </form>
+      <p class="notice"><span aria-hidden="true">ⓘ</span> Вход в аккаунт и синхронизация между устройствами ещё не подключены. Локальный профиль не является защищённым аккаунтом.</p>
+    </section>
+  </main>
+  <footer><a class="footer-brand" href="./index.html">ONIKA<span>ANIME</span></a><span>Собирай истории. Сохраняй впечатления.</span><span>© OnikaAnime 2.0</span></footer>
+</body>
+</html>
