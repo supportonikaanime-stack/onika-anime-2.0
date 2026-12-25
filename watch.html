@@ -7,7 +7,7 @@
   <title>Просмотр · OnikaAnime</title>
   <link rel="preconnect" href="https://onika-public-api.support-onikaanime.workers.dev" crossorigin>
   <link rel="stylesheet" href="./src/styles.css">
-  <script src="https://cdn.jsdelivr.net/npm/hls.js@1.6.13/dist/hls.min.js" defer></script>
+  <script src="https://cdn.jsdelivr.net/npm/hls.js@1.7.5/dist/hls.min.js" defer></script>
   <script type="module" src="./src/auth.js"></script>
   <script type="module" src="./src/watch.js"></script>
 </head>
@@ -27,7 +27,7 @@
       <section class="watch-main">
         <h1 id="watch-title" class="watch-title">Загрузка релиза…</h1>
         <div class="watch-video-wrap">
-          <video id="watch-video" class="watch-video" controls playsinline preload="metadata"></video>
+          <video id="watch-video" class="watch-video" controls playsinline preload="metadata" crossorigin="anonymous"></video>
         </div>
         <p id="watch-message" class="watch-message" role="status" aria-live="polite">Получаем список серий…</p>
       </section>
