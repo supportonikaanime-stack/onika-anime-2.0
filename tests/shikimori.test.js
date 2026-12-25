@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { listAnime, searchAnime, randomAnime } from "../src/api/shikimori.js";
+import { listAnime, searchAnime, randomAnime, getAnimeById } from "../src/api/shikimori.js";
 
 const originalFetch = globalThis.fetch;
 test.afterEach(() => { globalThis.fetch = originalFetch; });
@@ -95,4 +95,17 @@ test("HTTP errors are surfaced with useful rate-limit messaging", async () => {
 test("unexpected JSON formats are rejected", async () => {
   globalThis.fetch = async () => ({ ok: true, json: async () => ({ data: [] }) });
   await assert.rejects(() => listAnime(), /неожиданный формат/);
+});
+
+test("anime detail is fetched through the public Onika API", async () => {
+  let request = "";
+  globalThis.fetch = async url => {
+    request = String(url);
+    return { ok: true, json: async () => ({ id: 42, name: "Example", russian: "Пример", score: "8.2", image: { preview: "//shikimori.one/poster.jpg" } }) };
+  };
+  const anime = await getAnimeById(42);
+  assert.equal(new URL(request).origin, "https://onika-public-api.support-onikaanime.workers.dev");
+  assert.equal(new URL(request).pathname, "/api/animes/42");
+  assert.equal(anime.id, "42");
+  assert.equal(anime.title, "Пример");
 });
