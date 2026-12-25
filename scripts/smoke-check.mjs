@@ -70,3 +70,39 @@ if (authGate.status !== 401) {
 }
 console.log("OK player progress function rejects anonymous requests");
 
+const aniSearchUrl = new URL("/api/aniliberty/search", API_BASE);
+aniSearchUrl.searchParams.set("query", "Naruto");
+const aniSearchResponse = await fetch(aniSearchUrl, { signal: timeout() });
+if (!aniSearchResponse.ok) throw new Error(`AniLiberty search returned HTTP ${aniSearchResponse.status}`);
+const aniSearchPayload = await aniSearchResponse.json();
+function findRelease(value, depth = 0, seen = new Set()) {
+  if (!value || typeof value !== "object" || depth > 8 || seen.has(value)) return null;
+  seen.add(value);
+  if (Array.isArray(value)) {
+    for (const item of value) {
+      const found = findRelease(item, depth + 1, seen);
+      if (found) return found;
+    }
+    return null;
+  }
+  const key = String(value.alias || value.id || "");
+  if (/^[A-Za-z0-9_-]{1,128}$/.test(key) && (value.name || value.title || value.episodes_total != null)) return value;
+  for (const item of Object.values(value)) {
+    const found = findRelease(item, depth + 1, seen);
+    if (found) return found;
+  }
+  return null;
+}
+const sampleRelease = findRelease(aniSearchPayload);
+if (sampleRelease) {
+  const releaseKey = String(sampleRelease.alias || sampleRelease.id);
+  const releaseResponse = await fetch(new URL(`/api/aniliberty/release/${encodeURIComponent(releaseKey)}`, API_BASE), { signal: timeout() });
+  if (!releaseResponse.ok) throw new Error(`AniLiberty release list returned HTTP ${releaseResponse.status}`);
+  const releasePayload = await releaseResponse.json();
+  if (!releasePayload || typeof releasePayload !== "object") throw new Error("AniLiberty release list returned an unexpected payload.");
+  console.log("OK AniLiberty release list");
+} else {
+  console.log("OK AniLiberty search (no matching release to inspect)");
+}
+
+
