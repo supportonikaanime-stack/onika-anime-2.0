@@ -167,7 +167,7 @@ function cloudRating(value) {
   if (value == null || value === "") return null;
   const number = Number(value);
   return Number.isInteger(number) && number >= 1 && number <= 10
-    ? Math.max(1, Math.min(5, Number((number / 2).toFixed(1))))
+    ? Number((1 + (number - 1) * 4 / 9).toFixed(4))
     : null;
 }
 async function persistCloudLibraryEntry(animeId) {
@@ -219,7 +219,7 @@ async function loadCloudLibrary(user) {
     merged.set(id, {
       anime,
       status: Object.hasOwn(STATUS_LABELS, row.status) ? row.status : "planned",
-      rating: row.rating == null ? null : Math.max(1, Math.min(10, Math.round(Number(row.rating) * 2))),
+      rating: row.rating == null ? null : Math.max(1, Math.min(10, Math.round(1 + (Number(row.rating) - 1) * 9 / 4))),
       updatedAt: existing?.updatedAt || ""
     });
   }
