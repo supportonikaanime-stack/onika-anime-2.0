@@ -63,8 +63,6 @@ async function handleHeaderClick(event) {
 }
 
 async function initAuthPage() {
-  const authLink = document.querySelector("#auth-shortcut");
-  authLink?.addEventListener("click", handleHeaderClick);
   for (const button of document.querySelectorAll("[data-auth-mode]")) {
     button.addEventListener("click", () => setMode(button.dataset.authMode));
   }
