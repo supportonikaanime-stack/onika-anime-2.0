@@ -36,3 +36,6 @@ jobs:
       - name: Deploy
         id: deployment
         uses: actions/deploy-pages@v4
+      - name: Smoke test deployed pages and public API
+        run: npm run smoke
+        continue-on-error: true
