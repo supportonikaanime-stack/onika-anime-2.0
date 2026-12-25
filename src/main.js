@@ -38,7 +38,8 @@ let currentQuery = "";
 let currentOrder = "popularity";
 let libraryFilter = "all";
 let lastCatalogItems = [];
-let library = readStored(STORAGE.library, []).filter(item =>
+const storedLibrary = readStored(STORAGE.library, []);
+let library = (Array.isArray(storedLibrary) ? storedLibrary : []).filter(item =>
   item && item.anime && item.anime.id != null && item.status in STATUS_LABELS
 );
 let profile = { ...DEFAULT_PROFILE, ...readStored(STORAGE.profile, {}) };
@@ -162,7 +163,18 @@ function createLibraryControls(anime) {
 function createCard(anime, { inLibrary = false } = {}) {
   const card = document.createElement("article");
   card.className = "anime-card";
-  card.append(createPoster(anime));
+  const poster = createPoster(anime);
+  poster.classList.add("card-poster");
+  const posterFrame = document.createElement("div");
+  posterFrame.className = "card-poster-frame";
+  posterFrame.append(poster);
+  if (anime.score !== null && anime.score > 0) {
+    const score = document.createElement("span");
+    score.className = "card-score";
+    score.textContent = `★ ${anime.score.toFixed(2)}`;
+    posterFrame.append(score);
+  }
+  card.append(posterFrame);
   const body = document.createElement("div");
   body.className = "anime-card-body";
   const title = document.createElement("h3");
@@ -175,6 +187,15 @@ function createCard(anime, { inLibrary = false } = {}) {
   if (anime.episodes) parts.push(`${anime.episodes} сер.`);
   meta.textContent = parts.join(" · ") || "Данные Shikimori";
   body.append(meta, createLibraryControls(anime));
+  if (anime.url) {
+    const details = document.createElement("a");
+    details.className = "card-details-link";
+    details.href = anime.url;
+    details.target = "_blank";
+    details.rel = "noopener noreferrer";
+    details.textContent = "Подробнее на Shikimori ↗";
+    body.append(details);
+  }
   if (inLibrary) {
     const remove = document.createElement("button");
     remove.type = "button";
@@ -204,9 +225,12 @@ function renderFeatured(anime) {
   if (!anime) return;
   const copy = document.createElement("div");
   copy.className = "featured-copy";
+  const kicker = document.createElement("span");
+  kicker.className = "hero-kicker";
+  kicker.textContent = "✦ ВЫБОР ONIKAANIME";
   const eyebrow = document.createElement("p");
   eyebrow.className = "eyebrow";
-  eyebrow.textContent = "ПОПУЛЯРНОЕ НА SHIKIMORI";
+  eyebrow.textContent = "РЕКОМЕНДУЕМ ПОСМОТРЕТЬ";
   const title = document.createElement("h1");
   title.textContent = anime.title;
   const description = document.createElement("p");
@@ -220,8 +244,8 @@ function renderFeatured(anime) {
   action.className = "primary";
   action.href = anime.url || "#catalog";
   if (anime.url) { action.target = "_blank"; action.rel = "noopener noreferrer"; }
-  action.textContent = "Подробнее на Shikimori";
-  copy.append(eyebrow, title, description, action);
+  action.textContent = "Открыть на Shikimori ↗";
+  copy.append(kicker, eyebrow, title, description, action);
   const art = document.createElement("div");
   art.className = "featured-art";
   art.append(createPoster(anime, "featured-poster"));
@@ -271,7 +295,9 @@ function renderProfile() {
   const name = String(profile.name || DEFAULT_PROFILE.name).trim() || DEFAULT_PROFILE.name;
   $("#profile-heading").textContent = name;
   $("#profile-name").value = name;
-  $("#profile-avatar").textContent = Array.from(name)[0]?.toLocaleUpperCase("ru-RU") || "O";
+  const initial = Array.from(name)[0]?.toLocaleUpperCase("ru-RU") || "O";
+  $("#profile-avatar").textContent = initial;
+  $("#header-avatar").textContent = initial;
   $("#stat-total").textContent = String(library.length);
   $("#stat-watching").textContent = String(library.filter(item => item.status === "watching").length);
   $("#stat-completed").textContent = String(library.filter(item => item.status === "completed").length);
@@ -361,11 +387,17 @@ $("#settings-form").addEventListener("submit", event => {
     $("#settings-state").textContent = "Настройки сохранены.";
   }
 });
-document.querySelectorAll(".nav-link").forEach(link => {
-  link.addEventListener("click", () => {
-    document.querySelectorAll(".nav-link").forEach(item => item.classList.toggle("is-active", item === link));
+function syncNavigation() {
+  const target = location.hash.replace("#", "") || "home";
+  document.querySelectorAll(".nav-link").forEach(link => {
+    const active = link.dataset.view === target;
+    link.classList.toggle("is-active", active);
+    if (active) link.setAttribute("aria-current", "page");
+    else link.removeAttribute("aria-current");
   });
-});
+}
+window.addEventListener("hashchange", syncNavigation);
+syncNavigation();
 
 applySettings();
 renderProfile();
