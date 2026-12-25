@@ -150,3 +150,19 @@ test("release 404 remains a real empty result, not stale data", async () => {
   assert.equal(response.status, 404);
   assert.deepEqual(await response.json(), { error: "release_not_found" });
 });
+test("a valid empty catalog response replaces stale data", async () => {
+  const cache = cacheHarness();
+  globalThis.caches = { default: cache.api };
+  let calls = 0;
+  globalThis.fetch = async () => {
+    calls++;
+    return calls === 1 ? Response.json([{ id: 8 }]) : Response.json([]);
+  };
+  const request = new Request("https://worker.test/api/animes?page=8&limit=1&order=popularity&censored=true");
+  await worker.fetch(request, {}, context());
+  const response = await worker.fetch(request, {}, context());
+  assert.equal(response.status, 200);
+  assert.notEqual(response.headers.get("x-onika-cache"), "STALE");
+  assert.deepEqual(await response.json(), []);
+});
+
