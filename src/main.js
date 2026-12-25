@@ -448,7 +448,7 @@ randomButton.addEventListener("click", async () => {
     renderCards([anime]);
     setState("Случайный выбор от Shikimori. Нажми ещё раз, чтобы получить другой.");
     pagination.hidden = true;
-    $("#catalog").scrollIntoView({ behavior: "smooth" });
+    window.scrollTo({ top: 0, behavior: "smooth" });
   } catch (error) {
     if (error.name !== "AbortError" && controller === randomController) setState(error.message || "Не удалось получить случайное аниме.");
   } finally {
