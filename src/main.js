@@ -596,7 +596,7 @@ syncNavigation();
 
 applySettings();
 renderProfile();
-const currentPage = document.body.dataset.page || "home";
-if (currentPage === "home" || currentPage === "catalog") loadCatalog();
-if (currentPage === "collection") renderLibrary();
+const activePageName = document.body.dataset.page || "home";
+if (activePageName === "home" || activePageName === "catalog") loadCatalog();
+if (activePageName === "collection") renderLibrary();
 
