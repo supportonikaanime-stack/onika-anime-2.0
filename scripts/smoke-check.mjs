@@ -59,6 +59,21 @@ if (!restResponse.ok) throw new Error(`Supabase Data API returned HTTP ${restRes
 console.log("OK Supabase Data API");
 
 const progressUrl = new URL("/functions/v1/onika-player-progress", SUPABASE_URL);
+const origin = "https://supportonikaanime-stack.github.io";
+const preflight = await fetch(progressUrl, {
+  method: "OPTIONS",
+  headers: {
+    Origin: origin,
+    "access-control-request-method": "POST",
+    "access-control-request-headers": "authorization, apikey, content-type"
+  },
+  signal: timeout()
+});
+if (preflight.status !== 204 || preflight.headers.get("access-control-allow-origin") !== origin) {
+  throw new Error(`Player progress CORS preflight failed (HTTP ${preflight.status})`);
+}
+console.log("OK player progress CORS");
+
 const authGate = await fetch(progressUrl, {
   method: "POST",
   headers: { apikey: SUPABASE_PUBLISHABLE_KEY, "content-type": "application/json" },
