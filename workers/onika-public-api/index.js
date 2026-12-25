@@ -28,7 +28,7 @@ function cacheRequest(incoming) {
   return new Request(key, { method: "GET" });
 }
 
-async function cachedJson(request, incoming, target, ctx, ttlSeconds, unavailableCode) {
+async function cachedJson(request, incoming, target, ctx, ttlSeconds, unavailableCode, notFoundCode = "not_found") {
   let stale = null;
   const key = cacheRequest(incoming);
   try { stale = await caches.default.match(key); } catch { /* Cache API is best-effort. */ }
@@ -43,7 +43,7 @@ async function cachedJson(request, incoming, target, ctx, ttlSeconds, unavailabl
 
     if (upstream.status === 404) {
       await upstream.body?.cancel();
-      return json({ error: "not_found" }, 404);
+      return json({ error: notFoundCode }, 404);
     }
 
     if (!upstream.ok) {
@@ -192,29 +192,8 @@ async function handle(request, env, ctx) {
   const release = /^\/api\/aniliberty\/release\/([A-Za-z0-9_-]{1,128})$/.exec(incoming.pathname);
   if (release) {
     const target = new URL("anime/releases/" + encodeURIComponent(release[1]), ANILIBERTY_API + "/");
-    try {
-      const response = await fetch(target, {
-        headers: { Accept: "application/json" },
-        redirect: "error",
-        signal: AbortSignal.timeout(6000)
-      });
-      if (response.status === 404) return json({ error: "release_not_found" }, 404);
-      if (!response.ok) {
-        await response.body?.cancel();
-        return json({ error: "aniliberty_unavailable" }, 502);
-      }
-      return new Response(response.body, {
-        status: 200,
-        headers: {
-          "content-type": response.headers.get("content-type") || "application/json; charset=utf-8",
-          "cache-control": "no-store",
-          "x-content-type-options": "nosniff",
-          "access-control-allow-origin": "*"
-        }
-      });
-    } catch {
-      return json({ error: "aniliberty_unavailable" }, 502);
-    }
+    // Cache the release's episode list; individual episode stream URLs stay uncached.
+    return cachedJson(request, incoming, target, ctx, 3600, "aniliberty_unavailable", "release_not_found");
   }
 
   return json({ error: "not_found" }, 404);
