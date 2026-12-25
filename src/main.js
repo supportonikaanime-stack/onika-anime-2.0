@@ -1,53 +1,68 @@
 import { listAnime, searchAnime, randomAnime } from "./api/shikimori.js";
 
-const form = document.querySelector("#search-form");
-const input = document.querySelector("#anime-search");
-const state = document.querySelector("#catalog-state");
-const results = document.querySelector("#catalog-results");
-const featured = document.querySelector("#featured-content");
-const heading = document.querySelector("#catalog-title");
-const pagination = document.querySelector("#pagination");
-const previousButton = document.querySelector("#page-prev");
-const nextButton = document.querySelector("#page-next");
-const pageIndicator = document.querySelector("#page-indicator");
-const randomButton = document.querySelector("#random-anime");
-const libraryResults = document.querySelector("#library-results");
-const libraryState = document.querySelector("#library-state");
-const libraryFilters = document.querySelector("#library-filters");
+const $ = selector => document.querySelector(selector);
+const form = $("#search-form");
+const input = $("#anime-search");
+const state = $("#catalog-state");
+const results = $("#catalog-results");
+const featured = $("#featured-content");
+const heading = $("#catalog-title");
+const pagination = $("#pagination");
+const previousButton = $("#page-prev");
+const nextButton = $("#page-next");
+const pageIndicator = $("#page-indicator");
+const randomButton = $("#random-anime");
+const libraryResults = $("#library-results");
+const libraryState = $("#library-state");
+const libraryFilters = $("#library-filters");
 
-const STORAGE_KEY = "onika-anime-library-v1";
+const STORAGE = {
+  library: "onika-anime-library-v1",
+  profile: "onika-anime-profile-v1",
+  settings: "onika-anime-settings-v1",
+};
 const PAGE_SIZE = 12;
 const STATUS_LABELS = {
+  favorite: "❤️ Избранное",
   watching: "Смотрю",
   completed: "Просмотрено",
   planned: "В планах",
   dropped: "Не понравилось",
 };
+const DEFAULT_PROFILE = { name: "Аниме-зритель" };
+const DEFAULT_SETTINGS = { theme: "dark", autoplay: false, privateProfile: true };
+
 let activeController = null;
 let currentPage = 1;
 let currentQuery = "";
 let currentOrder = "popularity";
 let libraryFilter = "all";
-let library = readLibrary();
+let lastCatalogItems = [];
+let library = readStored(STORAGE.library, []).filter(item =>
+  item && item.anime && item.anime.id != null && item.status in STATUS_LABELS
+);
+let profile = { ...DEFAULT_PROFILE, ...readStored(STORAGE.profile, {}) };
+let settings = { ...DEFAULT_SETTINGS, ...readStored(STORAGE.settings, {}) };
 
-function readLibrary() {
+function readStored(key, fallback) {
   try {
-    const parsed = JSON.parse(localStorage.getItem(STORAGE_KEY) || "[]");
-    return Array.isArray(parsed) ? parsed.filter(item => item && item.anime && item.status in STATUS_LABELS) : [];
+    const value = JSON.parse(localStorage.getItem(key) || "null");
+    return value && typeof value === "object" ? value : fallback;
   } catch {
-    return [];
+    return fallback;
   }
 }
-function saveLibrary() {
+function persist(key, value, messageTarget) {
   try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(library));
+    localStorage.setItem(key, JSON.stringify(value));
     return true;
   } catch {
-    libraryState.textContent = "Браузер не разрешил сохранить библиотеку. Проверь настройки хранилища.";
+    if (messageTarget) messageTarget.textContent = "Не удалось сохранить данные. Проверь настройки хранилища браузера.";
     return false;
   }
 }
 function setState(message) { state.textContent = message; }
+
 function createPoster(anime, className = "anime-poster") {
   if (anime.poster) {
     const image = document.createElement("img");
@@ -70,15 +85,42 @@ function createPoster(anime, className = "anime-poster") {
   fallback.textContent = "ONIKA";
   return fallback;
 }
-function getLibraryEntry(id) { return library.find(item => String(item.anime.id) === String(id)); }
-function createStatusSelect(anime) {
-  const wrapper = document.createElement("label");
-  wrapper.className = "library-control";
-  const label = document.createElement("span");
-  label.textContent = "Мой статус";
+function getLibraryEntry(id) {
+  return library.find(item => String(item.anime.id) === String(id));
+}
+function updateLibrary(anime, statusValue, ratingValue) {
+  const existing = getLibraryEntry(anime.id);
+  if (!statusValue && !ratingValue) {
+    library = library.filter(item => String(item.anime.id) !== String(anime.id));
+  } else if (existing) {
+    existing.anime = anime;
+    existing.status = statusValue || existing.status || "favorite";
+    existing.rating = ratingValue ? Number(ratingValue) : null;
+    existing.updatedAt = new Date().toISOString();
+  } else {
+    library.push({
+      anime,
+      status: statusValue || "favorite",
+      rating: ratingValue ? Number(ratingValue) : null,
+      updatedAt: new Date().toISOString(),
+    });
+  }
+  persist(STORAGE.library, library, libraryState);
+  renderLibrary();
+  renderProfile();
+  renderCards(lastCatalogItems);
+}
+function createLibraryControls(anime) {
+  const entry = getLibraryEntry(anime.id);
+  const wrapper = document.createElement("div");
+  wrapper.className = "library-controls";
+
+  const statusLabel = document.createElement("label");
+  statusLabel.className = "library-control";
+  const statusText = document.createElement("span");
+  statusText.textContent = "Мой статус";
   const select = document.createElement("select");
   select.setAttribute("aria-label", `Статус аниме ${anime.title}`);
-  const current = getLibraryEntry(anime.id);
   const empty = document.createElement("option");
   empty.value = "";
   empty.textContent = "Не добавлено";
@@ -89,22 +131,32 @@ function createStatusSelect(anime) {
     option.textContent = title;
     select.append(option);
   }
-  select.value = current?.status || "";
-  select.addEventListener("change", () => {
-    const existing = getLibraryEntry(anime.id);
-    if (!select.value) {
-      library = library.filter(item => String(item.anime.id) !== String(anime.id));
-    } else if (existing) {
-      existing.status = select.value;
-      existing.updatedAt = new Date().toISOString();
-    } else {
-      library.push({ anime, status: select.value, updatedAt: new Date().toISOString() });
-    }
-    saveLibrary();
-    renderLibrary();
-    renderCardsFromCurrent();
-  });
-  wrapper.append(label, select);
+  select.value = entry?.status || "";
+  statusLabel.append(statusText, select);
+
+  const ratingLabel = document.createElement("label");
+  ratingLabel.className = "library-control";
+  const ratingText = document.createElement("span");
+  ratingText.textContent = "Моя оценка";
+  const rating = document.createElement("select");
+  rating.setAttribute("aria-label", `Моя оценка аниме ${anime.title}`);
+  const noRating = document.createElement("option");
+  noRating.value = "";
+  noRating.textContent = "Без оценки";
+  rating.append(noRating);
+  for (let score = 10; score >= 1; score--) {
+    const option = document.createElement("option");
+    option.value = String(score);
+    option.textContent = `${score} / 10`;
+    rating.append(option);
+  }
+  rating.value = entry?.rating ? String(entry.rating) : "";
+  ratingLabel.append(ratingText, rating);
+
+  const save = () => updateLibrary(anime, select.value, rating.value);
+  select.addEventListener("change", save);
+  rating.addEventListener("change", save);
+  wrapper.append(statusLabel, ratingLabel);
   return wrapper;
 }
 function createCard(anime, { inLibrary = false } = {}) {
@@ -122,8 +174,7 @@ function createCard(anime, { inLibrary = false } = {}) {
   if (anime.score !== null && anime.score > 0) parts.push(`★ ${anime.score.toFixed(2)}`);
   if (anime.episodes) parts.push(`${anime.episodes} сер.`);
   meta.textContent = parts.join(" · ") || "Данные Shikimori";
-  body.append(meta);
-  body.append(createStatusSelect(anime));
+  body.append(meta, createLibraryControls(anime));
   if (inLibrary) {
     const remove = document.createElement("button");
     remove.type = "button";
@@ -131,16 +182,16 @@ function createCard(anime, { inLibrary = false } = {}) {
     remove.textContent = "Убрать из моего";
     remove.addEventListener("click", () => {
       library = library.filter(item => String(item.anime.id) !== String(anime.id));
-      saveLibrary();
+      persist(STORAGE.library, library, libraryState);
       renderLibrary();
-      renderCardsFromCurrent();
+      renderProfile();
+      renderCards(lastCatalogItems);
     });
     body.append(remove);
   }
   card.append(body);
   return card;
 }
-let lastCatalogItems = [];
 function renderCards(items) {
   lastCatalogItems = items;
   results.replaceChildren();
@@ -148,7 +199,6 @@ function renderCards(items) {
   for (const anime of items) fragment.append(createCard(anime));
   results.append(fragment);
 }
-function renderCardsFromCurrent() { renderCards(lastCatalogItems); }
 function renderFeatured(anime) {
   featured.replaceChildren();
   if (!anime) return;
@@ -185,12 +235,12 @@ function updatePagination(totalItems) {
 }
 async function loadCatalog({ page = 1, query = currentQuery, order = currentOrder } = {}) {
   activeController?.abort();
-  activeController = new AbortController();
-  const controller = activeController;
+  const controller = new AbortController();
+  activeController = controller;
   currentPage = page;
   currentQuery = query;
   currentOrder = order;
-  heading.textContent = query ? "Результаты поиска" : order === "random" ? "Случайное аниме" : "Популярные аниме";
+  heading.textContent = query ? "Результаты поиска" : "Популярные аниме";
   setState(query ? "Ищем аниме в Shikimori…" : "Загружаем каталог из Shikimori…");
   results.replaceChildren();
   pagination.hidden = true;
@@ -203,7 +253,7 @@ async function loadCatalog({ page = 1, query = currentQuery, order = currentOrde
     setState(items.length ? `Показано аниме: ${items.length}` : "По этому запросу ничего не найдено.");
     updatePagination(items.length);
   } catch (error) {
-    if (error.name === "AbortError") return;
+    if (error.name === "AbortError" || controller !== activeController) return;
     setState(error.message || "Не удалось загрузить каталог Shikimori.");
   }
 }
@@ -211,20 +261,41 @@ function renderLibrary() {
   libraryResults.replaceChildren();
   const items = libraryFilter === "all" ? library : library.filter(item => item.status === libraryFilter);
   libraryState.textContent = items.length
-    ? `В библиотеке: ${items.length}. Изменения хранятся в этом браузере.`
+    ? `В библиотеке: ${items.length}. Данные сохранены в этом браузере.`
     : libraryFilter === "all" ? "Пока пусто. Добавь аниме через статус в карточке каталога." : "В этом разделе пока нет аниме.";
   const fragment = document.createDocumentFragment();
   for (const item of items) fragment.append(createCard(item.anime, { inLibrary: true }));
   libraryResults.append(fragment);
+}
+function renderProfile() {
+  const name = String(profile.name || DEFAULT_PROFILE.name).trim() || DEFAULT_PROFILE.name;
+  $("#profile-heading").textContent = name;
+  $("#profile-name").value = name;
+  $("#profile-avatar").textContent = Array.from(name)[0]?.toLocaleUpperCase("ru-RU") || "O";
+  $("#stat-total").textContent = String(library.length);
+  $("#stat-watching").textContent = String(library.filter(item => item.status === "watching").length);
+  $("#stat-completed").textContent = String(library.filter(item => item.status === "completed").length);
+  $("#stat-favorite").textContent = String(library.filter(item => item.status === "favorite").length);
+  const ratings = library.map(item => Number(item.rating)).filter(value => Number.isFinite(value) && value >= 1 && value <= 10);
+  $("#stat-rating").textContent = ratings.length
+    ? (ratings.reduce((sum, value) => sum + value, 0) / ratings.length).toFixed(1)
+    : "—";
+}
+function applySettings() {
+  document.documentElement.dataset.theme = settings.theme === "light" ? "light" : "dark";
+  $("#theme-setting").value = settings.theme === "light" ? "light" : "dark";
+  $("#autoplay-setting").checked = Boolean(settings.autoplay);
+  $("#private-setting").checked = settings.privateProfile !== false;
 }
 async function loadFeatured() {
   try {
     const items = await listAnime({ page: 1, limit: 1, order: "popularity" });
     if (items[0]) renderFeatured(items[0]);
   } catch {
-    // Каталог показывает собственное состояние ошибки, баннер остаётся с базовым оформлением.
+    // Ошибка баннера не блокирует каталог.
   }
 }
+
 form.addEventListener("submit", event => {
   event.preventDefault();
   loadCatalog({ page: 1, query: input.value.trim(), order: "popularity" });
@@ -248,9 +319,9 @@ randomButton.addEventListener("click", async () => {
     renderCards([anime]);
     setState("Случайный выбор от Shikimori. Нажми ещё раз, чтобы получить другой.");
     pagination.hidden = true;
-    document.querySelector("#catalog").scrollIntoView({ behavior: "smooth" });
+    $("#catalog").scrollIntoView({ behavior: "smooth" });
   } catch (error) {
-    if (error.name !== "AbortError") setState(error.message || "Не удалось получить случайное аниме.");
+    if (error.name !== "AbortError" && controller === activeController) setState(error.message || "Не удалось получить случайное аниме.");
   } finally {
     if (controller === activeController) {
       randomButton.disabled = false;
@@ -265,11 +336,39 @@ libraryFilters.addEventListener("click", event => {
   libraryFilters.querySelectorAll("button").forEach(item => item.classList.toggle("is-active", item === button));
   renderLibrary();
 });
+$("#profile-form").addEventListener("submit", event => {
+  event.preventDefault();
+  const name = $("#profile-name").value.trim();
+  if (!name) {
+    $("#profile-state").textContent = "Имя не может быть пустым.";
+    return;
+  }
+  profile = { name };
+  if (persist(STORAGE.profile, profile, $("#profile-state"))) {
+    $("#profile-state").textContent = "Профиль сохранён на этом устройстве.";
+    renderProfile();
+  }
+});
+$("#settings-form").addEventListener("submit", event => {
+  event.preventDefault();
+  settings = {
+    theme: $("#theme-setting").value === "light" ? "light" : "dark",
+    autoplay: $("#autoplay-setting").checked,
+    privateProfile: $("#private-setting").checked,
+  };
+  if (persist(STORAGE.settings, settings, $("#settings-state"))) {
+    applySettings();
+    $("#settings-state").textContent = "Настройки сохранены.";
+  }
+});
 document.querySelectorAll(".nav-link").forEach(link => {
   link.addEventListener("click", () => {
     document.querySelectorAll(".nav-link").forEach(item => item.classList.toggle("is-active", item === link));
   });
 });
+
+applySettings();
+renderProfile();
 loadFeatured();
 loadCatalog();
 renderLibrary();
