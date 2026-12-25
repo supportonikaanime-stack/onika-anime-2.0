@@ -504,7 +504,8 @@ window.addEventListener("pageshow", syncNavigation);
 syncNavigation();
 
 applySettings();
+renderProfile();
 const currentPage = document.body.dataset.page || "home";
 if (currentPage === "home" || currentPage === "catalog") loadCatalog();
 if (currentPage === "collection") renderLibrary();
-if (currentPage === "profile") renderProfile();
+
