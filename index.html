@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#100d18">
-  <meta name="description" content="OnikaAnime — популярные аниме, каталог и личная библиотека.">
+  <meta name="description" content="OnikaAnime — каталог аниме и личная библиотека.">
   <title>OnikaAnime — аниме-каталог</title>
   <link rel="stylesheet" href="./src/styles.css">
   <script type="module" src="./src/main.js"></script>
@@ -16,9 +16,12 @@
       <a href="#home" data-view="home" class="nav-link is-active">Главная</a>
       <a href="#catalog" data-view="catalog" class="nav-link">Каталог</a>
       <a href="#my" data-view="my" class="nav-link">Моё</a>
+      <a href="#profile" data-view="profile" class="nav-link">Профиль</a>
+      <a href="#settings" data-view="settings" class="nav-link">Настройки</a>
     </nav>
-    <a class="github-link" href="https://github.com/supportonikaanime-stack/onika-anime-2.0">GitHub</a>
+    <a class="github-link" href="https://github.com/supportonikaanime-stack/onika-anime-2.0" target="_blank" rel="noopener noreferrer">GitHub</a>
   </header>
+
   <main id="app">
     <section class="featured" id="home">
       <div id="featured-content" class="featured-content">
@@ -52,10 +55,11 @@
     <section class="section my-section" id="my">
       <div class="section-heading">
         <div><p class="eyebrow">ТВОЯ ЛИЧНАЯ БИБЛИОТЕКА</p><h2>Моё аниме</h2></div>
-        <span class="status">Сохраняется в этом браузере</span>
+        <span class="status">Локальное сохранение</span>
       </div>
       <div class="library-filters" id="library-filters" aria-label="Фильтр личной библиотеки">
         <button type="button" class="filter-chip is-active" data-status="all">Все</button>
+        <button type="button" class="filter-chip" data-status="favorite">❤️ Избранное</button>
         <button type="button" class="filter-chip" data-status="watching">Смотрю</button>
         <button type="button" class="filter-chip" data-status="completed">Просмотрено</button>
         <button type="button" class="filter-chip" data-status="planned">В планах</button>
@@ -63,6 +67,57 @@
       </div>
       <p id="library-state" class="state">Добавляй аниме в свою библиотеку из карточек каталога.</p>
       <div id="library-results" class="grid"></div>
+    </section>
+
+    <section class="section account-section" id="profile">
+      <div class="section-heading">
+        <div><p class="eyebrow">ТВОЯ ONIKA-ИСТОРИЯ</p><h2>Профиль</h2></div>
+        <span class="status">Локальный профиль</span>
+      </div>
+      <div class="profile-layout">
+        <div class="profile-card">
+          <div class="avatar" id="profile-avatar" aria-hidden="true">O</div>
+          <div><h3 id="profile-heading">Аниме-зритель</h3><p class="muted">Профиль этого браузера</p></div>
+        </div>
+        <form id="profile-form" class="settings-card">
+          <label for="profile-name">Отображаемое имя</label>
+          <input id="profile-name" name="name" maxlength="32" autocomplete="nickname" required>
+          <button class="primary-button" type="submit">Сохранить профиль</button>
+          <p id="profile-state" class="form-note" role="status" aria-live="polite">Имя пока хранится только на этом устройстве.</p>
+        </form>
+      </div>
+      <h3 class="subheading">Твоя статистика</h3>
+      <div class="stats-grid" id="profile-stats">
+        <div class="stat-card"><strong id="stat-total">0</strong><span>В библиотеке</span></div>
+        <div class="stat-card"><strong id="stat-watching">0</strong><span>Смотрю</span></div>
+        <div class="stat-card"><strong id="stat-completed">0</strong><span>Просмотрено</span></div>
+        <div class="stat-card"><strong id="stat-favorite">0</strong><span>Избранное</span></div>
+        <div class="stat-card"><strong id="stat-rating">—</strong><span>Средняя оценка</span></div>
+      </div>
+    </section>
+
+    <section class="section account-section" id="settings">
+      <div class="section-heading">
+        <div><p class="eyebrow">НАСТРОЙ СВОЁ ПРОСТРАНСТВО</p><h2>Настройки</h2></div>
+        <span class="status">Сохраняются в браузере</span>
+      </div>
+      <form id="settings-form" class="settings-card settings-form">
+        <div class="setting-row">
+          <div><label for="theme-setting">Тема оформления</label><p class="muted">Выбери внешний вид сайта.</p></div>
+          <select id="theme-setting" name="theme"><option value="dark">Тёмная</option><option value="light">Светлая</option></select>
+        </div>
+        <div class="setting-row">
+          <div><label for="autoplay-setting">Автовоспроизведение</label><p class="muted">Предпочтение для будущего видеоплеера.</p></div>
+          <input id="autoplay-setting" name="autoplay" type="checkbox">
+        </div>
+        <div class="setting-row">
+          <div><label for="private-setting">Приватный профиль</label><p class="muted">Локальная настройка видимости, пока публичных профилей нет.</p></div>
+          <input id="private-setting" name="privateProfile" type="checkbox">
+        </div>
+        <button class="primary-button" type="submit">Сохранить настройки</button>
+        <p id="settings-state" class="form-note" role="status" aria-live="polite">Настройки действуют в этом браузере.</p>
+      </form>
+      <p class="notice">Вход в аккаунт и синхронизация между устройствами ещё не подключены. Не используй локальный профиль как защищённый аккаунт.</p>
     </section>
   </main>
   <footer>OnikaAnime 2.0 <span>Каталог Shikimori · личная библиотека MVP</span></footer>
