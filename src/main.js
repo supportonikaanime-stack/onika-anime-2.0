@@ -341,10 +341,8 @@ function createCard(anime, { inLibrary = false } = {}) {
   if (anime.url) {
     const details = document.createElement("a");
     details.className = "card-details-link";
-    details.href = anime.url;
-    details.target = "_blank";
-    details.rel = "noopener noreferrer";
-    details.textContent = "Подробнее на Shikimori ↗";
+    details.href = `./anime.html?id=${encodeURIComponent(anime.id)}`;
+    details.textContent = "Открыть карточку →";
     body.append(details);
   }
   if (inLibrary) {
@@ -355,6 +353,7 @@ function createCard(anime, { inLibrary = false } = {}) {
     remove.addEventListener("click", () => {
       library = library.filter(item => String(item.anime.id) !== String(anime.id));
       persist(STORAGE.library, library, libraryState);
+      void persistCloudLibraryEntry(anime.id);
       renderLibrary();
       renderProfile();
       renderCards(lastCatalogItems);
@@ -393,9 +392,8 @@ function renderFeatured(anime) {
   description.textContent = details.join(" · ");
   const action = document.createElement("a");
   action.className = "primary";
-  action.href = anime.url || "#catalog";
-  if (anime.url) { action.target = "_blank"; action.rel = "noopener noreferrer"; }
-  action.textContent = "Открыть на Shikimori ↗";
+  action.href = `./anime.html?id=${encodeURIComponent(anime.id)}`;
+  action.textContent = "Открыть карточку аниме →";
   copy.append(kicker, eyebrow, title, description, action);
   const art = document.createElement("div");
   art.className = "featured-art";
