@@ -17,6 +17,7 @@ let serverClockOffset = 0;
 let lastSavedAt = 0;
 let lastRemoteSavedAt = 0;
 let remoteSyncPromise = null;
+let remoteSyncUserId = "";
 
 function readProgress() {
   try {
@@ -56,7 +57,10 @@ function restoreTimecode(position) {
     video.removeEventListener("loadedmetadata", apply);
     video.removeEventListener("durationchange", apply);
   };
-  if (video.readyState >= 1) apply();
+  if (video.readyState >= 1 && Number.isFinite(video.duration) && video.duration > 0) {
+    apply();
+    return;
+  }
   video.addEventListener("loadedmetadata", apply);
   video.addEventListener("durationchange", apply);
 }
@@ -153,9 +157,16 @@ function remotePayload(episode, row) {
   };
 }
 async function syncRemoteProgress() {
-  if (!activeUser || remoteSyncPromise) return remoteSyncPromise;
-  const userAtStart = activeUser.id;
-  remoteSyncPromise = (async () => {
+  const user = activeUser;
+  if (!user) return;
+  if (remoteSyncPromise) {
+    if (remoteSyncUserId === user.id) return remoteSyncPromise;
+    await remoteSyncPromise.catch(() => {});
+    if (activeUser?.id !== user.id) return;
+  }
+  const userAtStart = user.id;
+  remoteSyncUserId = userAtStart;
+  const task = (async () => {
     try {
       const result = await pullPlayerProgress();
       if (activeUser?.id !== userAtStart) return;
@@ -187,7 +198,13 @@ async function syncRemoteProgress() {
     } catch {
       if (activeUser?.id === userAtStart) message.textContent = "Не удалось синхронизировать прогресс. Локальное продолжение сохранено.";
     }
-  })().finally(() => { remoteSyncPromise = null; });
+  })();
+  remoteSyncPromise = task.finally(() => {
+    if (remoteSyncUserId === userAtStart) {
+      remoteSyncPromise = null;
+      remoteSyncUserId = "";
+    }
+  });
   return remoteSyncPromise;
 }
 async function saveRemoteProgress(episode, row, force = false) {
@@ -259,6 +276,7 @@ async function playEpisode(episode) {
 video.addEventListener("timeupdate", () => saveProgress());
 video.addEventListener("pause", () => saveProgress(true));
 video.addEventListener("ended", () => saveProgress(true));
+window.addEventListener("pagehide", () => saveProgress(true));
 
 window.addEventListener("onika:auth", event => {
   const next = event.detail?.user || null;
