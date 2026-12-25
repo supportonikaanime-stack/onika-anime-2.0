@@ -35,7 +35,7 @@ const STATUS_LABELS = {
   dropped: "Не понравилось",
 };
 const DEFAULT_PROFILE = { name: "Аниме-зритель" };
-const DEFAULT_SETTINGS = { theme: "dark", autoplay: false, privateProfile: true };
+const DEFAULT_SETTINGS = { theme: "light", autoplay: false, privateProfile: true };
 
 let activeController = null;
 let randomController = null;
@@ -492,7 +492,7 @@ $("#settings-form").addEventListener("submit", event => {
   }
 });
 function syncNavigation() {
-  const target = location.hash.replace("#", "") || "home";
+  const target = document.body.dataset.page || "home";
   document.querySelectorAll(".nav-link").forEach(link => {
     const active = link.dataset.view === target;
     link.classList.toggle("is-active", active);
@@ -500,10 +500,11 @@ function syncNavigation() {
     else link.removeAttribute("aria-current");
   });
 }
-window.addEventListener("hashchange", syncNavigation);
+window.addEventListener("pageshow", syncNavigation);
 syncNavigation();
 
 applySettings();
-renderProfile();
-loadCatalog();
-renderLibrary();
+const currentPage = document.body.dataset.page || "home";
+if (currentPage === "home" || currentPage === "catalog") loadCatalog();
+if (currentPage === "collection") renderLibrary();
+if (currentPage === "profile") renderProfile();
