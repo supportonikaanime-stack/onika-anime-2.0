@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { listAnime, searchAnime, randomAnime, getAnimeById } from "../src/api/shikimori.js";
+import { listAnime, searchAnime, randomAnime, getAnimeById, getAnimeDetails } from "../src/api/shikimori.js";
 
 const originalFetch = globalThis.fetch;
 test.afterEach(() => { globalThis.fetch = originalFetch; });
@@ -108,4 +108,24 @@ test("anime detail is fetched through the public Onika API", async () => {
   assert.equal(new URL(request).pathname, "/api/animes/42");
   assert.equal(anime.id, "42");
   assert.equal(anime.title, "Пример");
+});
+
+test("anime detail loads screenshots through the Onika API", async () => {
+  const requests = [];
+  globalThis.fetch = async url => {
+    requests.push(String(url));
+    if (requests.length === 1) return {
+      ok: true,
+      json: async () => ({ id: 51, name: "Detail", russian: "Карточка", description: "Описание", genres: [{ russian: "Фантастика" }] })
+    };
+    return {
+      ok: true,
+      json: async () => [{ original: "https://shikimori.one/screens/one.jpg" }, { original: "https://evil.example/bad.jpg" }]
+    };
+  };
+  const anime = await getAnimeDetails(51);
+  assert.equal(anime.description, "Описание");
+  assert.deepEqual(anime.genres, ["Фантастика"]);
+  assert.deepEqual(anime.screenshots, ["https://shikimori.one/screens/one.jpg"]);
+  assert.equal(new URL(requests[1]).pathname, "/api/animes/51/screenshots");
 });
