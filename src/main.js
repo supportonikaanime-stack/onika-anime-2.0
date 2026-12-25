@@ -26,6 +26,8 @@ const STORAGE = {
   library: "onika-anime-library-v1",
   profile: "onika-anime-profile-v1",
   settings: "onika-anime-settings-v1",
+  pending: "onika-anime-library-pending-v1",
+  removed: "onika-anime-library-removed-v1",
 };
 const PAGE_SIZE = 12;
 const STATUS_LABELS = {
@@ -48,7 +50,25 @@ let filterChangeTimer = null;
 let lastCatalogItems = [];
 let activeUser = null;
 let authSyncEpoch = 0;
-const storedLibrary = readStored(STORAGE.library, []);
+let activeStorageScope = "guest";
+function scopedStorageKey(key) {
+  return activeStorageScope === "guest" ? key : `${key}:${activeStorageScope}`;
+}
+function readStoredArray(key) {
+  try {
+    const value = JSON.parse(localStorage.getItem(key) || "[]");
+    return Array.isArray(value) ? value.filter(item => typeof item === "string").slice(0, 1000) : [];
+  } catch {
+    return [];
+  }
+}
+function updateStoredArray(key, value, add) {
+  const values = new Set(readStoredArray(scopedStorageKey(key)));
+  if (add) values.add(String(value));
+  else values.delete(String(value));
+  try { localStorage.setItem(scopedStorageKey(key), JSON.stringify([...values])); } catch {}
+}
+const storedLibrary = readStored(scopedStorageKey(STORAGE.library), []);
 function safeShikimoriUrl(value) {
   if (typeof value !== "string" || !value) return "";
   try {
@@ -88,7 +108,7 @@ function sanitizeLibraryEntry(item) {
   };
 }
 let library = (Array.isArray(storedLibrary) ? storedLibrary : []).map(sanitizeLibraryEntry).filter(Boolean);
-let profile = { ...DEFAULT_PROFILE, ...readStored(STORAGE.profile, {}) };
+let profile = { ...DEFAULT_PROFILE, ...readStored(scopedStorageKey(STORAGE.profile), {}) };
 let settings = { ...DEFAULT_SETTINGS, ...readStored(STORAGE.settings, {}) };
 
 function readStored(key, fallback) {
@@ -172,23 +192,24 @@ function cloudRating(value) {
 }
 async function persistCloudLibraryEntry(animeId) {
   const user = activeUser;
-  if (!user) return;
-  const entry = getLibraryEntry(animeId);
-  let result;
-  if (!entry) {
-    result = await supabase.from("user_lists").delete()
-      .eq("user_id", user.id).eq("anime_id", String(animeId));
-  } else {
-    result = await supabase.from("user_lists").upsert({
-      user_id: user.id,
-      anime_id: String(animeId),
-      status: entry.status,
-      rating: cloudRating(entry.rating)
-    }, { onConflict: "user_id,anime_id" });
+  if (!user) return false;
+  const id = String(animeId);
+  const entry = getLibraryEntry(id);
+  updateStoredArray(STORAGE.pending, id, Boolean(entry));
+  updateStoredArray(STORAGE.removed, id, !entry);
+  const result = await supabase.from("user_lists").upsert({
+    user_id: user.id,
+    anime_id: id,
+    status: entry ? entry.status : "removed",
+    rating: entry ? cloudRating(entry.rating) : null
+  }, { onConflict: "user_id,anime_id" });
+  if (activeUser?.id !== user.id) return false;
+  if (result.error) {
+    libraryState.textContent = "Изменение сохранено локально, но синхронизация аккаунта не удалась. Повторим при следующей загрузке.";
+    return false;
   }
-  if (result.error && activeUser?.id === user.id) {
-    libraryState.textContent = "Изменение сохранено локально, но синхронизация аккаунта не удалась. Проверь соединение.";
-  }
+  updateStoredArray(entry ? STORAGE.pending : STORAGE.removed, id, false);
+  return true;
 }
 async function loadCloudLibrary(user) {
   const epoch = ++authSyncEpoch;
@@ -199,7 +220,7 @@ async function loadCloudLibrary(user) {
   if (activeUser?.id !== user.id || epoch !== authSyncEpoch) return;
   if (typeof profileResult.data?.name === "string" && profileResult.data.name.trim()) {
     profile = { name: profileResult.data.name.trim().slice(0, 32) };
-    persist(STORAGE.profile, profile, libraryState);
+    persist(scopedStorageKey(STORAGE.profile), profile, libraryState);
     renderProfile();
   }
   const { data: rows, error } = listResult;
@@ -207,13 +228,38 @@ async function loadCloudLibrary(user) {
     if (error && activeUser?.id === user.id) libraryState.textContent = "Не удалось загрузить коллекцию из аккаунта. Локальные данные сохранены.";
     return;
   }
-  const cloudIds = new Set();
-  const merged = new Map(library.map(entry => [String(entry.anime.id), entry]));
-  for (const row of rows || []) {
-    const id = String(row.anime_id || "").replace(/^shikimori_/, "");
+
+  const remoteRows = Array.isArray(rows) ? rows : [];
+  const removedIds = new Set(remoteRows
+    .filter(row => row.status === "removed")
+    .map(row => String(row.anime_id || "").replace(/^shikimori_/, ""))
+    .filter(id => /^[1-9]\d{0,14}$/.test(id)));
+  const pendingIds = new Set(readStoredArray(scopedStorageKey(STORAGE.pending)));
+  for (const id of readStoredArray(scopedStorageKey(STORAGE.removed))) {
     if (!/^[1-9]\d{0,14}$/.test(id)) continue;
+    removedIds.add(id);
+    const result = await supabase.from("user_lists").upsert({
+      user_id: user.id, anime_id: id, status: "removed", rating: null
+    }, { onConflict: "user_id,anime_id" });
+    if (activeUser?.id !== user.id || epoch !== authSyncEpoch) return;
+    if (!result.error) updateStoredArray(STORAGE.removed, id, false);
+  }
+  for (const id of removedIds) {
+    pendingIds.delete(id);
+    updateStoredArray(STORAGE.pending, id, false);
+  }
+
+  const cloudIds = new Set();
+  const merged = new Map();
+  for (const row of remoteRows) {
+    const id = String(row.anime_id || "").replace(/^shikimori_/, "");
+    if (!/^[1-9]\d{0,14}$/.test(id) || removedIds.has(id) || row.status === "removed") continue;
     cloudIds.add(id);
-    const existing = merged.get(id);
+    const existing = getLibraryEntry(id);
+    if (pendingIds.has(id) && existing) {
+      merged.set(id, existing);
+      continue;
+    }
     const anime = existing?.anime || await getAnimeById(id).catch(() => null);
     if (!anime || activeUser?.id !== user.id || epoch !== authSyncEpoch) continue;
     merged.set(id, {
@@ -223,14 +269,21 @@ async function loadCloudLibrary(user) {
       updatedAt: existing?.updatedAt || ""
     });
   }
+  for (const id of pendingIds) {
+    if (cloudIds.has(id) || removedIds.has(id)) continue;
+    const local = getLibraryEntry(id);
+    if (local) merged.set(id, local);
+  }
   if (activeUser?.id !== user.id || epoch !== authSyncEpoch) return;
   library = [...merged.values()];
-  persist(STORAGE.library, library, libraryState);
+  persist(scopedStorageKey(STORAGE.library), library, libraryState);
   renderLibrary();
   renderProfile();
   renderCards(lastCatalogItems);
-  for (const entry of library) {
-    if (!cloudIds.has(String(entry.anime.id))) await persistCloudLibraryEntry(entry.anime.id);
+
+  for (const id of pendingIds) {
+    if (!getLibraryEntry(id) || removedIds.has(id)) continue;
+    await persistCloudLibraryEntry(id);
     if (activeUser?.id !== user.id || epoch !== authSyncEpoch) return;
   }
   libraryState.textContent = `Синхронизировано с аккаунтом: ${library.length} записей.`;
@@ -238,11 +291,18 @@ async function loadCloudLibrary(user) {
 window.addEventListener("onika:auth", event => {
   const nextUser = event.detail?.user || null;
   const previousId = activeUser?.id || null;
+  const nextId = nextUser?.id || null;
+  if (previousId === nextId) return;
   activeUser = nextUser;
-  if (previousId !== (nextUser?.id || null)) {
-    authSyncEpoch++;
-    if (nextUser) void loadCloudLibrary(nextUser);
-  }
+  authSyncEpoch++;
+  activeStorageScope = nextId || "guest";
+  const stored = readStored(scopedStorageKey(STORAGE.library), []);
+  library = (Array.isArray(stored) ? stored : []).map(sanitizeLibraryEntry).filter(Boolean);
+  profile = { ...DEFAULT_PROFILE, ...readStored(scopedStorageKey(STORAGE.profile), {}) };
+  renderLibrary();
+  renderProfile();
+  renderCards(lastCatalogItems);
+  if (nextUser) void loadCloudLibrary(nextUser);
 });
 
 function getLibraryEntry(id) {
@@ -265,7 +325,7 @@ function updateLibrary(anime, statusValue, ratingValue) {
       updatedAt: new Date().toISOString(),
     });
   }
-  persist(STORAGE.library, library, libraryState);
+  persist(scopedStorageKey(STORAGE.library), library, libraryState);
   void persistCloudLibraryEntry(anime.id);
   renderLibrary();
   renderProfile();
@@ -361,7 +421,7 @@ function createCard(anime, { inLibrary = false } = {}) {
     remove.textContent = "Убрать из моего";
     remove.addEventListener("click", () => {
       library = library.filter(item => String(item.anime.id) !== String(anime.id));
-      persist(STORAGE.library, library, libraryState);
+      persist(scopedStorageKey(STORAGE.library), library, libraryState);
       void persistCloudLibraryEntry(anime.id);
       renderLibrary();
       renderProfile();
@@ -457,7 +517,7 @@ function renderLibrary() {
   libraryResults.replaceChildren();
   const items = libraryFilter === "all" ? library : library.filter(item => item.status === libraryFilter);
   libraryState.textContent = items.length
-    ? `В библиотеке: ${items.length}. Данные сохранены в этом браузере.`
+    ? (activeUser ? `В аккаунте: ${items.length} записей.` : `В библиотеке: ${items.length}. Данные сохранены в этом браузере.`)
     : libraryFilter === "all" ? "Пока пусто. Добавь аниме через статус в карточке каталога." : "В этом разделе пока нет аниме.";
   const fragment = document.createDocumentFragment();
   for (const item of items) fragment.append(createCard(item.anime, { inLibrary: true }));
@@ -559,7 +619,7 @@ $("#profile-form").addEventListener("submit", async event => {
     return;
   }
   profile = { name };
-  if (persist(STORAGE.profile, profile, $("#profile-state"))) {
+  if (persist(scopedStorageKey(STORAGE.profile), profile, $("#profile-state"))) {
     $("#profile-state").textContent = "Профиль сохранён на этом устройстве.";
     renderProfile();
     if (activeUser) {
