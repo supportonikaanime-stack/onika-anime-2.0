@@ -80,7 +80,7 @@ export function selectHlsStream(payload) {
         continue;
       }
       if (!child.trim() || /(^|_)(preview|thumbnail|poster|sprite|trailer|teaser|opening|ending)(_|$)/i.test(label)) continue;
-      if (!/\\.m3u8(?:[?#]|$)/i.test(child) && !/hls|m3u8/i.test(label)) continue;
+      if (!/\.m3u8(?:[?#]|$)/i.test(child) && !/hls|m3u8/i.test(label)) continue;
       let url;
       try { url = new URL(child, "https://aniliberty.top/api/v1/"); } catch { continue; }
       if (url.protocol !== "https:" || url.username || url.password) continue;
