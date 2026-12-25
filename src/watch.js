@@ -209,13 +209,7 @@ async function playEpisode(episode) {
     const saved = readProgress()[progressKey(episode)];
     const restore = Number(saved?.position) > 10 ? Number(saved.position) : 0;
     const nativeHls = video.canPlayType("application/vnd.apple.mpegurl");
-    if (nativeHls) {
-      video.src = stream;
-      video.addEventListener("loadedmetadata", () => {
-        if (restore > 0 && Number.isFinite(video.duration) && restore < video.duration - 5) video.currentTime = restore;
-        video.play().catch(() => { message.textContent = "Поток готов. Нажми Play для воспроизведения."; });
-      }, { once: true });
-    } else if (window.Hls?.isSupported()) {
+    if (window.Hls?.isSupported()) {
       const instance = new window.Hls({ enableWorker: true, lowLatencyMode: false });
       activeHls = instance;
       instance.attachMedia(video);
@@ -234,6 +228,12 @@ async function playEpisode(episode) {
         instance.destroy();
         activeHls = null;
       });
+    } else if (nativeHls) {
+      video.src = stream;
+      video.addEventListener("loadedmetadata", () => {
+        if (restore > 0 && Number.isFinite(video.duration) && restore < video.duration - 5) video.currentTime = restore;
+        video.play().catch(() => { message.textContent = "Поток готов. Нажми Play для воспроизведения."; });
+      }, { once: true });
     } else {
       message.textContent = "Браузер не поддерживает HLS-воспроизведение.";
       return;
