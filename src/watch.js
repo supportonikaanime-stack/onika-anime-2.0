@@ -1,4 +1,5 @@
 import { getRelease, getEpisode } from "./api/aniliberty.js";
+import { pullPlayerProgress, savePlayerProgress } from "./api/player-progress.js";
 
 const $ = selector => document.querySelector(selector);
 const video = $("#watch-video");
@@ -6,9 +7,16 @@ const message = $("#watch-message");
 const episodeRoot = $("#episode-list");
 const PROGRESS_KEY = "onika-watch-progress-v1";
 let activeHls = null;
-let activeEpisodeId = "";
-let lastSavedAt = 0;
+let activeEpisode = null;
 let releaseKey = "";
+let animeId = "";
+let release = null;
+let currentEpisodes = [];
+let activeUser = null;
+let serverClockOffset = 0;
+let lastSavedAt = 0;
+let lastRemoteSavedAt = 0;
+let remoteSyncPromise = null;
 
 function readProgress() {
   try {
@@ -16,18 +24,27 @@ function readProgress() {
     return value && typeof value === "object" && !Array.isArray(value) ? value : {};
   } catch { return {}; }
 }
-function saveProgress() {
-  if (!releaseKey || !activeEpisodeId || !Number.isFinite(video.currentTime)) return;
+function progressKey(episode) {
+  return `${releaseKey}:${String(episode?.ordinal ?? "")}`;
+}
+function saveLocalProgress(episode) {
+  if (!releaseKey || !episode || !Number.isFinite(video.currentTime)) return null;
   const now = Date.now();
-  if (now - lastSavedAt < 5000 && video.currentTime < (video.duration || Infinity) - 2) return;
+  if (now - lastSavedAt < 5000 && video.currentTime < (video.duration || Infinity) - 2) return null;
   lastSavedAt = now;
   const all = readProgress();
-  all[`${releaseKey}:${activeEpisodeId}`] = {
+  const key = progressKey(episode);
+  const duration = Number.isFinite(video.duration) ? video.duration : Number(episode.duration || 0);
+  const row = {
     position: Math.max(0, Math.floor(video.currentTime)),
-    duration: Number.isFinite(video.duration) ? Math.floor(video.duration) : 0,
-    updatedAt: now
+    duration: Math.max(0, Math.floor(duration)),
+    updatedAt: now,
+    episodeId: episode.id
   };
-  try { localStorage.setItem(PROGRESS_KEY, JSON.stringify(all)); } catch {}
+  all[key] = row;
+  const entries = Object.entries(all).sort((a,b)=>(Number(b[1]?.updatedAt)||0)-(Number(a[1]?.updatedAt)||0)).slice(0,500);
+  try { localStorage.setItem(PROGRESS_KEY, JSON.stringify(Object.fromEntries(entries))); } catch {}
+  return row;
 }
 function clearPlayer() {
   if (activeHls) {
@@ -60,7 +77,7 @@ function renderEpisodes(episodes) {
   const progress = readProgress();
   const fragment = document.createDocumentFragment();
   for (const episode of episodes) {
-    if (typeof episode.id !== "string" || !/^[0-9a-f-]{36}$/i.test(episode.id)) continue;
+    if (typeof episode.id !== "string" || !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(episode.id)) continue;
     const label = episodeLabel(episode);
     const button = document.createElement("button");
     button.type = "button";
@@ -72,7 +89,7 @@ function renderEpisodes(episodes) {
     const title = document.createElement("span");
     title.className = "episode-name";
     title.textContent = label.title;
-    const saved = progress[`${releaseKey}:${episode.id}`];
+    const saved = progress[progressKey(episode)];
     const marker = document.createElement("span");
     marker.className = "episode-saved";
     marker.textContent = saved?.position > 10 ? `с ${Math.floor(saved.position / 60)} мин` : "";
@@ -82,13 +99,85 @@ function renderEpisodes(episodes) {
   }
   episodeRoot.append(fragment);
 }
+function remotePayload(episode, row) {
+  const ordinal = String(episode.ordinal);
+  const duration = Math.max(0, Math.floor(row.duration || episode.duration || 0));
+  const position = Math.max(0, Math.floor(row.position || 0));
+  return {
+    animeId,
+    releaseKey,
+    ordinal,
+    updated: Math.max(1, Math.round(Date.now() - serverClockOffset)),
+    position,
+    duration,
+    done: duration > 0 && position >= duration - Math.max(1, duration * 0.001),
+    title: $("#watch-title").textContent || "Аниме",
+    releaseId: Number.isSafeInteger(Number(release?.id)) ? Number(release.id) : undefined,
+    shikimoriId: animeId,
+    total: Number.isInteger(release?.episodes_total) && release.episodes_total > 0 ? release.episodes_total : undefined
+  };
+}
+async function syncRemoteProgress() {
+  if (!activeUser || remoteSyncPromise) return remoteSyncPromise;
+  const userAtStart = activeUser.id;
+  remoteSyncPromise = (async () => {
+    try {
+      const result = await pullPlayerProgress();
+      if (activeUser?.id !== userAtStart) return;
+      serverClockOffset = Date.now() - result.serverTime;
+      const all = readProgress();
+      const upload = [];
+      for (const row of result.items) {
+        const key = `${row.releaseKey}:${String(row.ordinal)}`;
+        const updatedAt = Number(row.updated) + serverClockOffset;
+        const local = all[key];
+        if (!local || updatedAt > Number(local.updatedAt || 0)) {
+          all[key] = { position: Number(row.position) || 0, duration: Number(row.duration) || 0, updatedAt };
+        } else if (Number(local.updatedAt) > updatedAt && upload.length < 12 &&
+                   /^[1-9]\d{0,14}$/.test(String(row.animeId)) &&
+                   /^[A-Za-z0-9_.-]{1,180}$/.test(String(row.releaseKey))) {
+          upload.push({
+            animeId: String(row.animeId), releaseKey: String(row.releaseKey), ordinal: String(row.ordinal),
+            updated: Math.max(1, Math.round(Number(local.updatedAt) - serverClockOffset)),
+            position: Number(local.position) || 0, duration: Number(local.duration) || 0,
+            done: Number(local.duration) > 0 && Number(local.position) >= Number(local.duration) - 1,
+            title: String(row.title || "Аниме")
+          });
+        }
+      }
+      try { localStorage.setItem(PROGRESS_KEY, JSON.stringify(all)); } catch {}
+      if (upload.length && activeUser?.id === userAtStart) await savePlayerProgress(upload);
+      if (currentEpisodes.length) renderEpisodes(currentEpisodes);
+      if (activeUser?.id === userAtStart) message.textContent = "Прогресс просмотра синхронизирован с аккаунтом.";
+    } catch {
+      if (activeUser?.id === userAtStart) message.textContent = "Не удалось синхронизировать прогресс. Локальное продолжение сохранено.";
+    }
+  })().finally(() => { remoteSyncPromise = null; });
+  return remoteSyncPromise;
+}
+async function saveRemoteProgress(episode, row) {
+  if (!activeUser || !animeId || !/^[1-9]\d{0,14}$/.test(animeId) || !row) return;
+  if (Date.now() - lastRemoteSavedAt < 10000 && row.position < row.duration - 2) return;
+  lastRemoteSavedAt = Date.now();
+  try {
+    await savePlayerProgress([remotePayload(episode, row)]);
+  } catch {
+    message.textContent = "Прогресс сохранён на устройстве, но пока не синхронизирован с аккаунтом.";
+  }
+}
+function saveProgress() {
+  if (!activeEpisode) return;
+  const row = saveLocalProgress(activeEpisode);
+  if (row) void saveRemoteProgress(activeEpisode, row);
+}
 async function playEpisode(episode) {
-  activeEpisodeId = episode.id;
+  saveProgress();
+  clearPlayer();
+  activeEpisode = episode;
   lastSavedAt = 0;
   episodeRoot.querySelectorAll("button").forEach(button => {
     button.classList.toggle("is-active", button.dataset.episodeId === episode.id);
   });
-  clearPlayer();
   message.textContent = "Получаем данные серии и ссылку на видеопоток…";
   try {
     const data = await getEpisode(episode.id);
@@ -97,7 +186,7 @@ async function playEpisode(episode) {
       message.textContent = "Список серий получен, но AniLiberty не предоставил доступный HLS-поток для этой серии.";
       return;
     }
-    const saved = readProgress()[`${releaseKey}:${episode.id}`];
+    const saved = readProgress()[progressKey(episode)];
     const restore = Number(saved?.position) > 10 ? Number(saved.position) : 0;
     const nativeHls = video.canPlayType("application/vnd.apple.mpegurl");
     if (nativeHls) {
@@ -107,19 +196,22 @@ async function playEpisode(episode) {
         video.play().catch(() => { message.textContent = "Поток готов. Нажми Play для воспроизведения."; });
       }, { once: true });
     } else if (window.Hls?.isSupported()) {
-      activeHls = new window.Hls({ enableWorker: true, lowLatencyMode: false });
-      activeHls.attachMedia(video);
-      activeHls.on(window.Hls.Events.MEDIA_ATTACHED, () => activeHls?.loadSource(stream));
-      activeHls.on(window.Hls.Events.MANIFEST_PARSED, () => {
-        if (restore > 0) video.currentTime = restore;
+      const instance = new window.Hls({ enableWorker: true, lowLatencyMode: false });
+      activeHls = instance;
+      instance.attachMedia(video);
+      instance.on(window.Hls.Events.MEDIA_ATTACHED, () => instance.loadSource(stream));
+      instance.on(window.Hls.Events.MANIFEST_PARSED, () => {
+        if (restore > 0) video.addEventListener("loadedmetadata", () => {
+          if (restore < video.duration - 5) video.currentTime = restore;
+        }, { once: true });
         video.play().catch(() => { message.textContent = "Поток готов. Нажми Play для воспроизведения."; });
       });
-      activeHls.on(window.Hls.Events.ERROR, (_event, data) => {
-        if (!data?.fatal) return;
+      instance.on(window.Hls.Events.ERROR, (_event, data) => {
+        if (!data?.fatal || activeHls !== instance) return;
         const reason = data.type === window.Hls.ErrorTypes.NETWORK_ERROR ? "сеть/CDN" :
           data.type === window.Hls.ErrorTypes.MEDIA_ERROR ? "декодирование видео" : "HLS";
         message.textContent = `Список серий загружен, но видеопоток оборвался: ${reason}. Проверь VPN и попробуй открыть серию позже.`;
-        activeHls?.destroy();
+        instance.destroy();
         activeHls = null;
       });
     } else {
@@ -135,10 +227,18 @@ video.addEventListener("timeupdate", saveProgress);
 video.addEventListener("pause", saveProgress);
 video.addEventListener("ended", saveProgress);
 
+window.addEventListener("onika:auth", event => {
+  const next = event.detail?.user || null;
+  if (activeUser?.id !== next?.id) {
+    activeUser = next;
+    if (activeUser) void syncRemoteProgress();
+  }
+});
+
 async function init() {
   const params = new URLSearchParams(location.search);
   releaseKey = params.get("release") || "";
-  const animeId = params.get("anime") || "";
+  animeId = params.get("anime") || "";
   const title = params.get("title") || "Просмотр аниме";
   $("#watch-title").textContent = title;
   $("#watch-back").href = animeId ? `./anime.html?id=${encodeURIComponent(animeId)}` : "./catalog.html";
@@ -147,12 +247,13 @@ async function init() {
     return;
   }
   try {
-    const release = await getRelease(releaseKey);
+    release = await getRelease(releaseKey);
     const releaseTitle = release?.name?.main || release?.name?.russian || release?.alias || title;
     $("#watch-title").textContent = `${title} · ${releaseTitle}`;
-    const episodes = Array.isArray(release?.episodes) ? release.episodes : [];
-    renderEpisodes(episodes);
-    if (!episodes.length) message.textContent = "Релиз найден, но список серий пуст.";
+    currentEpisodes = Array.isArray(release?.episodes) ? release.episodes : [];
+    renderEpisodes(currentEpisodes);
+    if (!currentEpisodes.length) message.textContent = "Релиз найден, но список серий пуст.";
+    if (activeUser) void syncRemoteProgress();
   } catch (error) {
     $("#episode-state").textContent = error.message || "Не удалось получить список серий.";
     message.textContent = "Ошибка получения списка серий. Видеоплеер ещё не запускался.";
