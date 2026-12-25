@@ -61,7 +61,7 @@ npm run dev
 - `src/styles.css` — адаптивная тема и оформление.
 - `tests/` — автоматические тесты API-адаптера.
 - Репозиторий `supportonikaanime-stack/onika-api`, каталог `edge-native/` — исходники Cloudflare Worker, его тесты и smoke test.
-- Supabase Edge Function `onika-player-progress` — исходник хранится в проекте Supabase.
+- Supabase Edge Function `onika-player-progress` — исходник хранится в `supportonikaanime-stack/onika-api/supabase/functions/onika-player-progress/index.ts` и развернут с обязательной проверкой JWT.
 
 ## Публикация и проверки
 
