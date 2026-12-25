@@ -14,8 +14,8 @@
 - Библиотека: избранное, смотрю, просмотрено, в планах и не понравилось; личная оценка 1–10.
 - Синхронизация коллекции и профиля с Supabase через RLS. Локальная копия остаётся доступной.
 - Сохранение таймкода локально и синхронизация прогресса между устройствами через защищённую Edge Function.
-- Публичный Cloudflare Worker для Shikimori и AniLiberty. Кэш каталога использует точный URL запроса и stale fallback только при временных сетевых ошибках/HTTP 429/5xx. Корректный пустой ответ сохраняется как пустой.
-- HLS-плейлисты и видеосегменты не проксируются и не кэшируются.
+- Публичный Cloudflare Worker для Shikimori и AniLiberty. Каталог и поиск релизов, а также списки серий конкретного релиза используют точный URL запроса и stale fallback только при временных сетевых ошибках/HTTP 429/5xx. Корректный пустой ответ и 404 не подменяются старым ответом.
+- HLS-плейлисты, видеосегменты и отдельные данные потока не кэшируются. Список серий и видеопоток остаются разными запросами.
 - Таймауты запросов, обработка ошибок, отмена устаревших запросов и безопасный DOM-рендеринг без вставки API-данных через `innerHTML`.
 
 ## Сервисы
@@ -57,15 +57,16 @@ npm run dev
 - `src/auth.js`, `src/api/supabase.js` — Supabase Auth и клиент.
 - `src/anime.js`, `src/watch.js` — карточка аниме и видеоплеер.
 - `src/api/shikimori.js`, `src/api/aniliberty.js` — публичные API-адаптеры.
-- `src/api/player-progress.js` — защищённый клиент синхронизации таймкода.
+- `src/api/player-progress.js`, `src/api/progress-storage.js` — защищённый клиент синхронизации таймкода и изоляция локального прогресса по аккаунтам.
+- `workers/onika-public-api/index.js` — исходник развернутого Cloudflare Worker.
+- `supabase/functions/onika-player-progress/index.ts` — исходник активной Edge Function; `supabase/config.toml` фиксирует обязательную проверку JWT.
 - `src/styles.css` — адаптивная тема и оформление.
-- `tests/` — автоматические тесты API-адаптера.
-- Репозиторий `supportonikaanime-stack/onika-api`, каталог `edge-native/` — исходники Cloudflare Worker, его тесты и smoke test.
-- Supabase Edge Function `onika-player-progress` — исходник хранится в `supportonikaanime-stack/onika-api/supabase/functions/onika-player-progress/index.ts` и развернут с обязательной проверкой JWT.
+- `tests/` — тесты Shikimori/AniLiberty-адаптеров, Worker cache/route behavior и изоляции прогресса.
+- GitHub Actions после публикации проверяет страницы сайта, публичный API и границу авторизации функции прогресса.
 
 ## Публикация и проверки
 
-GitHub Actions публикует корень репозитория в GitHub Pages после push в `main`. Автоматические тесты проверяют синтаксис модулей и адаптер Shikimori. В репозитории API отдельный workflow проверяет Worker и его публичные endpoint-ы.
+GitHub Actions публикует корень репозитория в GitHub Pages после push в `main`. Автоматические тесты проверяют синтаксис модулей, адаптеры и логику Worker. После публикации отдельный smoke-шаг проверяет страницы, Cloudflare API и Supabase Data API.
 
 Ручной чек-лист перед релизом:
 
