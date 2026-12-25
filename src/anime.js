@@ -17,7 +17,7 @@ function addMeta(label, value) {
 function releaseName(release) {
   const name = release?.name;
   if (typeof name === "string") return name;
-  return text(name?.main || name?.russian || name?.english, text(release?.alias, "Релиз AniLiberty"));
+  return text(name?.main || name?.russian || name?.english || release?.title || release?.name_english, text(release?.alias, "Релиз AniLiberty"));
 }
 function renderReleases(releases, anime) {
   const root = $("#release-results");
