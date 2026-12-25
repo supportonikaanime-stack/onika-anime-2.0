@@ -166,3 +166,46 @@ test("a valid empty catalog response replaces stale data", async () => {
   assert.deepEqual(await response.json(), []);
 });
 
+
+test("AniLiberty uses its official mirror after a transient primary failure", async () => {
+  const cache = cacheHarness();
+  globalThis.caches = { default: cache.api };
+  const hosts = [];
+  globalThis.fetch = async url => {
+    const target = new URL(String(url));
+    hosts.push(target.hostname);
+    if (target.hostname === "aniliberty.top") return new Response("unavailable", { status: 503 });
+    return Response.json({ alias: "test-release", episodes: [] });
+  };
+  const request = new Request("https://worker.test/api/aniliberty/release/test-release");
+  const response = await worker.fetch(request, {}, context());
+  assert.equal(response.status, 200);
+  assert.deepEqual(hosts, ["aniliberty.top", "anilibria.top"]);
+  assert.deepEqual(await response.json(), { alias: "test-release", episodes: [] });
+});
+
+test("AniLiberty retries on the mirror after a primary network error", async () => {
+  const hosts = [];
+  globalThis.fetch = async url => {
+    const target = new URL(String(url));
+    hosts.push(target.hostname);
+    if (target.hostname === "aniliberty.top") throw new Error("primary unreachable");
+    return Response.json({ id: "episode" });
+  };
+  const request = new Request("https://worker.test/api/aniliberty/episode/123e4567-e89b-12d3-a456-426614174000");
+  const response = await worker.fetch(request, {}, context());
+  assert.equal(response.status, 200);
+  assert.deepEqual(hosts, ["aniliberty.top", "anilibria.top"]);
+});
+
+test("AniLiberty does not query the mirror for a valid primary 404", async () => {
+  const hosts = [];
+  globalThis.fetch = async url => {
+    hosts.push(new URL(String(url)).hostname);
+    return new Response("missing", { status: 404 });
+  };
+  const request = new Request("https://worker.test/api/aniliberty/release/does-not-exist");
+  const response = await worker.fetch(request, {}, context());
+  assert.equal(response.status, 404);
+  assert.deepEqual(hosts, ["aniliberty.top"]);
+});
