@@ -252,9 +252,13 @@ async function playEpisode(episode) {
       });
       instance.on(window.Hls.Events.ERROR, (_event, data) => {
         if (!data?.fatal || activeHls !== instance) return;
+        const detail = String(data.details || "");
+        const resource = /manifest|level/i.test(detail) ? "HLS-плейлист" :
+          /frag|segment/i.test(detail) ? "видеосегменты" :
+          /key/i.test(detail) ? "ключ потока" : "видеопоток";
         const reason = data.type === window.Hls.ErrorTypes.NETWORK_ERROR ? "сеть/CDN" :
           data.type === window.Hls.ErrorTypes.MEDIA_ERROR ? "декодирование видео" : "HLS";
-        message.textContent = `Список серий загружен, но видеопоток оборвался: ${reason}. Проверь VPN и попробуй открыть серию позже.`;
+        message.textContent = `Список серий и данные серии получены, но не удалось загрузить ${resource}: ${reason}. Проверь VPN и попробуй позже.`;
         instance.destroy();
         activeHls = null;
       });
