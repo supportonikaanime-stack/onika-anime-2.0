@@ -625,3 +625,10 @@ html[data-theme="dark"] .poster-fallback{background:radial-gradient(circle at 30
 @media(prefers-reduced-motion:reduce){
   *,*::before,*::after{scroll-behavior:auto!important;transition-duration:.01ms!important;animation-duration:.01ms!important}
 }
+
+@media(max-width:760px){
+  body[data-page="anime"] .topbar nav .nav-link[data-view="catalog"],
+  body[data-page="watch"] .topbar nav .nav-link[data-view="catalog"]{
+    background:rgba(139,92,246,.17);color:#e9ddff
+  }
+}
