@@ -228,3 +228,14 @@ html[data-theme="light"] .stat-card strong{color:#30213f}
 }
 @media(max-width:380px){.featured-content{min-height:550px}.featured h1{font-size:37px}.grid{gap:8px}.anime-card-body{padding:9px}.library-control select{padding:7px 4px}.profile-card{gap:13px}.avatar{width:62px;height:62px;flex-basis:62px}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;transition:none!important;animation:none!important}}
+
+
+/* Card composition */
+.card-poster-frame{position:relative;overflow:hidden;background:#21192e}
+.card-poster-frame .card-poster{aspect-ratio:3/3.65}
+.card-score{position:absolute;top:10px;left:10px;padding:6px 8px;border:1px solid rgba(255,255,255,.16);border-radius:8px;background:rgba(13,10,20,.78);backdrop-filter:blur(10px);color:#f4d89b;font-size:10px;font-weight:800}
+.card-details-link{display:inline-flex;margin-top:11px;color:#c5a5ff;text-decoration:none;font-size:10px;font-weight:700;transition:color .2s}
+.card-details-link:hover{color:#e8d9ff}
+html[data-theme="light"] .card-score{background:rgba(31,22,42,.78);color:#ffe0a2}
+html[data-theme="light"] .card-details-link{color:#7443b5}
+@media(max-width:760px){.card-details-link{font-size:9px;margin-top:9px}}
