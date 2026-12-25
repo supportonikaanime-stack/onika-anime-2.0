@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f4f2ec">
+  <title>Просмотр · OnikaAnime</title>
+  <link rel="preconnect" href="https://onika-public-api.support-onikaanime.workers.dev" crossorigin>
+  <link rel="stylesheet" href="./src/styles.css">
+  <script src="https://cdn.jsdelivr.net/npm/hls.js@1.6.13/dist/hls.min.js" defer></script>
+  <script type="module" src="./src/auth.js"></script>
+  <script type="module" src="./src/watch.js"></script>
+</head>
+<body data-page="watch">
+  <header class="topbar">
+    <a class="brand" href="./index.html"><span class="brand-mark">O</span><span class="brand-word">ONIKA<span>ANIME</span></span></a>
+    <nav aria-label="Основная навигация">
+      <a href="./index.html" class="nav-link">Главная</a>
+      <a href="./catalog.html" class="nav-link">Каталог</a>
+      <a href="./collection.html" class="nav-link">Моя коллекция</a>
+    </nav>
+    <div class="topbar-actions"><a class="auth-shortcut" id="auth-shortcut" href="./auth.html">Войти</a><a class="profile-shortcut" href="./profile.html"><span class="profile-shortcut-avatar" id="header-avatar">O</span><span>Профиль</span></a></div>
+  </header>
+  <main class="watch-page">
+    <a id="watch-back" class="back-link" href="./catalog.html">← Назад</a>
+    <div class="watch-layout">
+      <section class="watch-main">
+        <h1 id="watch-title" class="watch-title">Загрузка релиза…</h1>
+        <div class="watch-video-wrap">
+          <video id="watch-video" class="watch-video" controls playsinline preload="metadata"></video>
+        </div>
+        <p id="watch-message" class="watch-message" role="status" aria-live="polite">Получаем список серий…</p>
+      </section>
+      <aside class="episode-panel">
+        <h2>Список серий</h2>
+        <div id="episode-state" class="detail-state">Загрузка…</div>
+        <div id="episode-list" class="episode-list"></div>
+      </aside>
+    </div>
+  </main>
+</body>
+</html>
