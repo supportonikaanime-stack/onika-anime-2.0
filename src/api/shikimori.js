@@ -41,6 +41,8 @@ function normalizeAnime(item) {
     url: typeof item.url === "string" && item.url.startsWith("/")
       ? new URL(item.url, "https://shikimori.one").href
       : "",
+    description: typeof item.description === "string" ? item.description.slice(0, 12000) : "",
+    genres: Array.isArray(item.genres) ? item.genres.map(genre => String(genre?.russian || genre?.name || "").trim()).filter(Boolean).slice(0, 20) : [],
   };
 }
 
@@ -117,7 +119,7 @@ export async function listAnime({
 
 export async function getAnimeById(id, { signal } = {}) {
   const safeId = String(id ?? "");
-  if (!/^[1-9]\\d{0,14}$/.test(safeId)) throw new Error("Некорректный идентификатор аниме.");
+  if (!/^[1-9]\d{0,14}$/.test(safeId)) throw new Error("Некорректный идентификатор аниме.");
   const controller = new AbortController();
   const abortFromCaller = () => controller.abort(signal?.reason);
   if (signal?.aborted) abortFromCaller();
@@ -140,6 +142,21 @@ export async function getAnimeById(id, { signal } = {}) {
     clearTimeout(timeoutId);
     signal?.removeEventListener("abort", abortFromCaller);
   }
+}
+
+export async function getAnimeDetails(id, { signal } = {}) {
+  const anime = await getAnimeById(id, { signal });
+  const response = await fetch(`${API_BASE}/${encodeURIComponent(String(id))}/screenshots`, {
+    headers: { Accept: "application/json" },
+    credentials: "omit",
+    signal
+  });
+  if (!response.ok) return { ...anime, screenshots: [] };
+  const payload = await response.json().catch(() => []);
+  const screenshots = Array.isArray(payload)
+    ? payload.map(item => safeImageUrl(item?.original || item?.x166 || item?.url || "")).filter(Boolean).slice(0, 12)
+    : [];
+  return { ...anime, screenshots };
 }
 
 export async function searchAnime(query, { signal, page = 1, limit = 12, kind = "", status = "", score = "", order = "popularity" } = {}) {
