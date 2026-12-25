@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f4f2ec">
+  <title>Аниме · OnikaAnime</title>
+  <link rel="preconnect" href="https://onika-public-api.support-onikaanime.workers.dev" crossorigin>
+  <link rel="stylesheet" href="./src/styles.css">
+  <script type="module" src="./src/auth.js"></script>
+  <script type="module" src="./src/anime.js"></script>
+</head>
+<body data-page="anime">
+  <header class="topbar">
+    <a class="brand" href="./index.html"><span class="brand-mark">O</span><span class="brand-word">ONIKA<span>ANIME</span></span></a>
+    <nav aria-label="Основная навигация">
+      <a href="./index.html" class="nav-link">Главная</a>
+      <a href="./catalog.html" class="nav-link">Каталог</a>
+      <a href="./collection.html" class="nav-link">Моя коллекция</a>
+    </nav>
+    <div class="topbar-actions"><a class="auth-shortcut" id="auth-shortcut" href="./auth.html">Войти</a><a class="profile-shortcut" href="./profile.html"><span class="profile-shortcut-avatar" id="header-avatar">O</span><span>Профиль</span></a></div>
+  </header>
+  <main class="detail-page">
+    <a class="back-link" href="./catalog.html">← Назад в каталог</a>
+    <p id="anime-state" class="detail-state" role="status" aria-live="polite">Загружаем карточку…</p>
+    <section id="anime-detail" hidden>
+      <div class="detail-hero">
+        <img id="anime-poster" class="detail-poster" alt="">
+        <div class="detail-copy">
+          <p class="eyebrow">КАРТОЧКА АНИМЕ</p>
+          <h1 id="anime-title"></h1>
+          <p id="anime-original-title" class="section-description"></p>
+          <div id="anime-meta" class="detail-meta"></div>
+          <div id="anime-genres" class="genre-list"></div>
+          <p id="anime-description" class="detail-description"></p>
+          <a id="anime-source" class="text-link" target="_blank" rel="noopener noreferrer">Открыть источник ↗</a>
+        </div>
+      </div>
+      <section class="detail-section" id="screenshots-section" hidden>
+        <h2>Кадры из аниме</h2>
+        <div id="anime-screenshots" class="screenshot-grid"></div>
+      </section>
+      <section class="detail-section">
+        <h2>Озвучки и серии</h2>
+        <p id="release-state" class="detail-state">Ищем релизы в AniLiberty…</p>
+        <div id="release-results" class="release-grid"></div>
+      </section>
+    </section>
+  </main>
+</body>
+</html>
