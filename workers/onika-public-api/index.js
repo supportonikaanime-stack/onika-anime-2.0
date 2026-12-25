@@ -1,5 +1,32 @@
 const SHIKIMORI_API = "https://shikimori.io/api";
 const ANILIBERTY_API = "https://aniliberty.top/api/v1";
+const ANILIBRIA_ORIGIN = "https://anilibria.top";
+
+async function fetchAniLiberty(target) {
+  const options = () => ({
+    method: "GET",
+    headers: { Accept: "application/json", "User-Agent": "OnikaAnime/2.0" },
+    redirect: "error",
+    signal: AbortSignal.timeout(7000)
+  });
+  const mirrorTarget = new URL(target.pathname + target.search, ANILIBRIA_ORIGIN);
+  let primary;
+  try {
+    primary = await fetch(target, options());
+  } catch {
+    return fetch(mirrorTarget, options());
+  }
+  if (primary.status === 404) return primary;
+  const transient = TRANSIENT.has(primary.status);
+  if (!transient) return primary;
+  await primary.body?.cancel();
+  try {
+    const mirror = await fetch(mirrorTarget, options());
+    if (mirror.ok) return mirror;
+    await mirror.body?.cancel();
+  } catch {}
+  return primary;
+}
 const BUILD = "onika-public-api-1";
 const TRANSIENT = new Set([408, 425, 429, 500, 502, 503, 504]);
 
@@ -34,12 +61,14 @@ async function cachedJson(request, incoming, target, ctx, ttlSeconds, unavailabl
   try { stale = await caches.default.match(key); } catch { /* Cache API is best-effort. */ }
 
   try {
-    const upstream = await fetch(target, {
-      method: "GET",
-      headers: { Accept: "application/json", "User-Agent": "OnikaAnime/2.0" },
-      redirect: "error",
-      signal: AbortSignal.timeout(7000)
-    });
+    const upstream = target.hostname === "aniliberty.top"
+      ? await fetchAniLiberty(target)
+      : await fetch(target, {
+          method: "GET",
+          headers: { Accept: "application/json", "User-Agent": "OnikaAnime/2.0" },
+          redirect: "error",
+          signal: AbortSignal.timeout(7000)
+        });
 
     if (upstream.status === 404) {
       await upstream.body?.cancel();
@@ -165,11 +194,7 @@ async function handle(request, env, ctx) {
     }
     const target = new URL("anime/releases/episodes/" + encodeURIComponent(episodeId), ANILIBERTY_API + "/");
     try {
-      const response = await fetch(target, {
-        headers: { Accept: "application/json" },
-        redirect: "error",
-        signal: AbortSignal.timeout(6000)
-      });
+      const response = await fetchAniLiberty(target);
       if (response.status === 404) return json({ error: "episode_not_found" }, 404);
       if (!response.ok) {
         await response.body?.cancel();
