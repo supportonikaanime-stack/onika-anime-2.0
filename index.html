@@ -64,6 +64,13 @@
         <input id="anime-search" type="search" placeholder="Название аниме, например, «Атака титанов»" autocomplete="off">
         <button type="submit">Найти <span aria-hidden="true">↗</span></button>
       </form>
+      <div class="catalog-filters" aria-label="Фильтры каталога">
+        <label><span>Формат</span><select id="filter-kind"><option value="">Любой формат</option><option value="tv">ТВ-сериал</option><option value="movie">Фильм</option><option value="ova">OVA</option><option value="ona">ONA</option><option value="special">Спецвыпуск</option></select></label>
+        <label><span>Статус</span><select id="filter-status"><option value="">Любой статус</option><option value="ongoing">Выходит</option><option value="released">Вышло</option><option value="anons">Анонс</option></select></label>
+        <label><span>Оценка от</span><select id="filter-score"><option value="">Любая</option><option value="9">9+</option><option value="8">8+</option><option value="7">7+</option><option value="6">6+</option></select></label>
+        <label><span>Сортировка</span><select id="filter-order"><option value="popularity">Популярность</option><option value="ranked">Рейтинг</option><option value="aired_on">Дата выхода</option><option value="episodes">Число серий</option><option value="name">По названию</option></select></label>
+        <button id="reset-filters" class="reset-filters" type="button">Сбросить</button>
+      </div>
       <div class="catalog-toolbar">
         <span id="catalog-state" class="state" role="status" aria-live="polite">Загружаем каталог…</span>
         <span class="catalog-hint">Обложки и рейтинги обновляются из Shikimori</span>
