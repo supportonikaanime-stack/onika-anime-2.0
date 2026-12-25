@@ -49,3 +49,24 @@ if (!catalogResponse.ok) throw new Error(`Catalog API returned HTTP ${catalogRes
 const catalog = await catalogResponse.json();
 if (!Array.isArray(catalog)) throw new Error("Catalog API did not return an array.");
 console.log(`OK catalog API: ${catalog.length} item(s)`);
+
+const SUPABASE_URL = "https://wsaykqhojwfhpqzxptke.supabase.co";
+const SUPABASE_PUBLISHABLE_KEY = "sb_publishable_POCZfCJH8M-9Oj3qVKV6pw_GrzJBppw";
+const restUrl = new URL("/rest/v1/users", SUPABASE_URL);
+restUrl.search = new URLSearchParams({ select: "id", limit: "0" });
+const restResponse = await fetchWithRetry(restUrl);
+if (!restResponse.ok) throw new Error(`Supabase Data API returned HTTP ${restResponse.status}`);
+console.log("OK Supabase Data API");
+
+const progressUrl = new URL("/functions/v1/onika-player-progress", SUPABASE_URL);
+const authGate = await fetch(progressUrl, {
+  method: "POST",
+  headers: { apikey: SUPABASE_PUBLISHABLE_KEY, "content-type": "application/json" },
+  body: JSON.stringify({ action: "pull" }),
+  signal: timeout()
+});
+if (authGate.status !== 401) {
+  throw new Error(`Player progress function should reject anonymous calls with HTTP 401, got ${authGate.status}`);
+}
+console.log("OK player progress function rejects anonymous requests");
+
