@@ -1,4 +1,4 @@
-const API_BASE = "https://shikimori.one/api/animes";
+const API_BASE = "https://onika-public-api.support-onikaanime.workers.dev/api/animes";
 const IMAGE_HOST = "shikimori.one";
 const REQUEST_TIMEOUT_MS = 12000;
 const ALLOWED_ORDERS = new Set(["popularity", "ranked", "aired_on", "episodes", "name", "random"]);
@@ -109,6 +109,33 @@ export async function listAnime({
     }
     if (!Array.isArray(payload)) throw new Error("Shikimori вернул неожиданный формат каталога.");
     return payload.map(normalizeAnime).filter(Boolean);
+  } finally {
+    clearTimeout(timeoutId);
+    signal?.removeEventListener("abort", abortFromCaller);
+  }
+}
+
+export async function getAnimeById(id, { signal } = {}) {
+  const safeId = String(id ?? "");
+  if (!/^[1-9]\\d{0,14}$/.test(safeId)) throw new Error("Некорректный идентификатор аниме.");
+  const controller = new AbortController();
+  const abortFromCaller = () => controller.abort(signal?.reason);
+  if (signal?.aborted) abortFromCaller();
+  else signal?.addEventListener("abort", abortFromCaller, { once: true });
+  const timeoutId = setTimeout(() => controller.abort(new DOMException("Request timed out", "TimeoutError")), REQUEST_TIMEOUT_MS);
+  try {
+    const response = await fetch(`${API_BASE}/${safeId}`, {
+      headers: { Accept: "application/json" },
+      credentials: "omit",
+      signal: controller.signal
+    });
+    if (!response.ok) throw new Error(response.status === 404
+      ? "Аниме не найдено."
+      : `Не удалось загрузить карточку аниме (HTTP ${response.status}).`);
+    const payload = await response.json();
+    const anime = normalizeAnime(payload);
+    if (!anime) throw new Error("Shikimori вернул некорректную карточку аниме.");
+    return anime;
   } finally {
     clearTimeout(timeoutId);
     signal?.removeEventListener("abort", abortFromCaller);
