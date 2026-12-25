@@ -101,3 +101,52 @@ test("a valid 404 is never replaced with stale content", async () => {
   assert.equal(response.status, 404);
   assert.deepEqual(await response.json(), { error: "not_found" });
 });
+
+test("release episode lists use exact-key stale fallback", async () => {
+  const cache = cacheHarness();
+  globalThis.caches = { default: cache.api };
+  let calls = 0;
+  globalThis.fetch = async () => {
+    calls++;
+    return calls === 1
+      ? Response.json({ alias: "naruto", episodes: [{ ordinal: 1 }] })
+      : new Response("unavailable", { status: 503 });
+  };
+  const request = new Request("https://worker.test/api/aniliberty/release/naruto");
+  const first = await worker.fetch(request, {}, context());
+  const second = await worker.fetch(request, {}, context());
+  assert.equal(first.status, 200);
+  assert.equal(second.status, 200);
+  assert.equal(second.headers.get("x-onika-cache"), "STALE");
+  assert.deepEqual(await second.json(), { alias: "naruto", episodes: [{ ordinal: 1 }] });
+});
+
+test("episode stream metadata is fetched fresh and never cached", async () => {
+  const cache = cacheHarness();
+  globalThis.caches = { default: cache.api };
+  let calls = 0;
+  globalThis.fetch = async () => {
+    calls++;
+    return Response.json({ hls: { url: `https://cdn.example/${calls}.m3u8` } });
+  };
+  const request = new Request("https://worker.test/api/aniliberty/episode/123e4567-e89b-12d3-a456-426614174000");
+  await worker.fetch(request, {}, context());
+  await worker.fetch(request, {}, context());
+  assert.equal(calls, 2);
+  assert.equal(cache.values.size, 0);
+});
+
+test("release 404 remains a real empty result, not stale data", async () => {
+  const cache = cacheHarness();
+  globalThis.caches = { default: cache.api };
+  let calls = 0;
+  globalThis.fetch = async () => {
+    calls++;
+    return calls === 1 ? Response.json({ episodes: [{ ordinal: 1 }] }) : new Response("missing", { status: 404 });
+  };
+  const request = new Request("https://worker.test/api/aniliberty/release/known");
+  await worker.fetch(request, {}, context());
+  const response = await worker.fetch(request, {}, context());
+  assert.equal(response.status, 404);
+  assert.deepEqual(await response.json(), { error: "release_not_found" });
+});
