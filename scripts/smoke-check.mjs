@@ -54,7 +54,7 @@ const SUPABASE_URL = "https://wsaykqhojwfhpqzxptke.supabase.co";
 const SUPABASE_PUBLISHABLE_KEY = "sb_publishable_POCZfCJH8M-9Oj3qVKV6pw_GrzJBppw";
 const restUrl = new URL("/rest/v1/users", SUPABASE_URL);
 restUrl.search = new URLSearchParams({ select: "id", limit: "0" });
-const restResponse = await fetchWithRetry(restUrl);
+const restResponse = await fetch(restUrl, { headers: { apikey: SUPABASE_PUBLISHABLE_KEY, Accept: "application/json" }, signal: timeout() });
 if (!restResponse.ok) throw new Error(`Supabase Data API returned HTTP ${restResponse.status}`);
 console.log("OK Supabase Data API");
 
