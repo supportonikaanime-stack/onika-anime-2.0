@@ -27,10 +27,10 @@ function readProgress() {
 function progressKey(episode) {
   return `${releaseKey}:${String(episode?.ordinal ?? "")}`;
 }
-function saveLocalProgress(episode) {
+function saveLocalProgress(episode, force = false) {
   if (!releaseKey || !episode || !Number.isFinite(video.currentTime)) return null;
   const now = Date.now();
-  if (now - lastSavedAt < 5000 && video.currentTime < (video.duration || Infinity) - 2) return null;
+  if (!force && now - lastSavedAt < 5000 && video.currentTime < (video.duration || Infinity) - 2) return null;
   lastSavedAt = now;
   const all = readProgress();
   const key = progressKey(episode);
@@ -46,6 +46,21 @@ function saveLocalProgress(episode) {
   try { localStorage.setItem(PROGRESS_KEY, JSON.stringify(Object.fromEntries(entries))); } catch {}
   return row;
 }
+function restoreTimecode(position) {
+  if (!Number.isFinite(position) || position <= 0) return;
+  const apply = () => {
+    if (!Number.isFinite(video.duration) || video.duration <= 0) return;
+    if (position < video.duration - 5) {
+      try { video.currentTime = position; } catch {}
+    }
+    video.removeEventListener("loadedmetadata", apply);
+    video.removeEventListener("durationchange", apply);
+  };
+  if (video.readyState >= 1) apply();
+  video.addEventListener("loadedmetadata", apply);
+  video.addEventListener("durationchange", apply);
+}
+
 function clearPlayer() {
   if (activeHls) {
     activeHls.destroy();
@@ -175,9 +190,9 @@ async function syncRemoteProgress() {
   })().finally(() => { remoteSyncPromise = null; });
   return remoteSyncPromise;
 }
-async function saveRemoteProgress(episode, row) {
+async function saveRemoteProgress(episode, row, force = false) {
   if (!activeUser || !animeId || !/^[1-9]\d{0,14}$/.test(animeId) || !row) return;
-  if (Date.now() - lastRemoteSavedAt < 10000 && row.position < row.duration - 2) return;
+  if (!force && Date.now() - lastRemoteSavedAt < 10000 && row.position < row.duration - 2) return;
   lastRemoteSavedAt = Date.now();
   try {
     await savePlayerProgress([remotePayload(episode, row)]);
@@ -185,13 +200,13 @@ async function saveRemoteProgress(episode, row) {
     message.textContent = "Прогресс сохранён на устройстве, но пока не синхронизирован с аккаунтом.";
   }
 }
-function saveProgress() {
+function saveProgress(force = false) {
   if (!activeEpisode) return;
-  const row = saveLocalProgress(activeEpisode);
-  if (row) void saveRemoteProgress(activeEpisode, row);
+  const row = saveLocalProgress(activeEpisode, force);
+  if (row) void saveRemoteProgress(activeEpisode, row, force);
 }
 async function playEpisode(episode) {
-  saveProgress();
+  saveProgress(true);
   clearPlayer();
   activeEpisode = episode;
   lastSavedAt = 0;
@@ -212,12 +227,10 @@ async function playEpisode(episode) {
     if (window.Hls?.isSupported()) {
       const instance = new window.Hls({ enableWorker: true, lowLatencyMode: false });
       activeHls = instance;
+      restoreTimecode(restore);
       instance.attachMedia(video);
       instance.on(window.Hls.Events.MEDIA_ATTACHED, () => instance.loadSource(stream));
       instance.on(window.Hls.Events.MANIFEST_PARSED, () => {
-        if (restore > 0) video.addEventListener("loadedmetadata", () => {
-          if (restore < video.duration - 5) video.currentTime = restore;
-        }, { once: true });
         video.play().catch(() => { message.textContent = "Поток готов. Нажми Play для воспроизведения."; });
       });
       instance.on(window.Hls.Events.ERROR, (_event, data) => {
@@ -230,8 +243,8 @@ async function playEpisode(episode) {
       });
     } else if (nativeHls) {
       video.src = stream;
+      restoreTimecode(restore);
       video.addEventListener("loadedmetadata", () => {
-        if (restore > 0 && Number.isFinite(video.duration) && restore < video.duration - 5) video.currentTime = restore;
         video.play().catch(() => { message.textContent = "Поток готов. Нажми Play для воспроизведения."; });
       }, { once: true });
     } else {
@@ -243,9 +256,9 @@ async function playEpisode(episode) {
     message.textContent = error.message || "Не удалось получить данные серии от AniLiberty.";
   }
 }
-video.addEventListener("timeupdate", saveProgress);
-video.addEventListener("pause", saveProgress);
-video.addEventListener("ended", saveProgress);
+video.addEventListener("timeupdate", () => saveProgress());
+video.addEventListener("pause", () => saveProgress(true));
+video.addEventListener("ended", () => saveProgress(true));
 
 window.addEventListener("onika:auth", event => {
   const next = event.detail?.user || null;
