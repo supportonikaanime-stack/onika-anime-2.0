@@ -1,7 +1,7 @@
 const API_BASE = "https://shikimori.one/api/animes";
 const IMAGE_HOST = "shikimori.one";
 const REQUEST_TIMEOUT_MS = 12000;
-const ALLOWED_ORDERS = new Set(["popularity", "ranked", "aired_on", "episodes", "name"]);
+const ALLOWED_ORDERS = new Set(["popularity", "ranked", "aired_on", "episodes", "name", "random"]);
 const ALLOWED_KINDS = new Set(["tv", "movie", "ova", "ona", "special", "tv_special", "music"]);
 const ALLOWED_STATUSES = new Set(["anons", "ongoing", "released"]);
 
