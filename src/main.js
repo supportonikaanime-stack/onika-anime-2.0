@@ -251,24 +251,36 @@ async function loadCloudLibrary(user) {
 
   const cloudIds = new Set();
   const merged = new Map();
-  for (const row of remoteRows) {
+  const cloudRows = remoteRows.filter(row => {
     const id = String(row.anime_id || "").replace(/^shikimori_/, "");
-    if (!/^[1-9]\d{0,14}$/.test(id) || removedIds.has(id) || row.status === "removed") continue;
-    cloudIds.add(id);
-    const existing = getLibraryEntry(id);
-    if (pendingIds.has(id) && existing) {
-      merged.set(id, existing);
-      continue;
+    return /^[1-9]\d{0,14}$/.test(id) && !removedIds.has(id) && row.status !== "removed";
+  });
+  const resolvedRows = new Array(cloudRows.length);
+  let resolveCursor = 0;
+  async function resolveCloudRows() {
+    while (resolveCursor < cloudRows.length) {
+      const index = resolveCursor++;
+      const row = cloudRows[index];
+      const id = String(row.anime_id || "").replace(/^shikimori_/, "");
+      cloudIds.add(id);
+      const existing = getLibraryEntry(id);
+      if (pendingIds.has(id) && existing) {
+        resolvedRows[index] = [id, existing];
+        continue;
+      }
+      const anime = existing?.anime || await getAnimeById(id).catch(() => null);
+      if (!anime || activeUser?.id !== user.id || epoch !== authSyncEpoch) continue;
+      resolvedRows[index] = [id, {
+        anime,
+        status: Object.hasOwn(STATUS_LABELS, row.status) ? row.status : "planned",
+        rating: row.rating == null ? null : Math.max(1, Math.min(10, Math.round(1 + (Number(row.rating) - 1) * 9 / 4))),
+        updatedAt: existing?.updatedAt || ""
+      }];
     }
-    const anime = existing?.anime || await getAnimeById(id).catch(() => null);
-    if (!anime || activeUser?.id !== user.id || epoch !== authSyncEpoch) continue;
-    merged.set(id, {
-      anime,
-      status: Object.hasOwn(STATUS_LABELS, row.status) ? row.status : "planned",
-      rating: row.rating == null ? null : Math.max(1, Math.min(10, Math.round(1 + (Number(row.rating) - 1) * 9 / 4))),
-      updatedAt: existing?.updatedAt || ""
-    });
   }
+  await Promise.all(Array.from({ length: Math.min(4, cloudRows.length) }, () => resolveCloudRows()));
+  if (activeUser?.id !== user.id || epoch !== authSyncEpoch) return;
+  for (const item of resolvedRows) if (item) merged.set(item[0], item[1]);
   for (const id of pendingIds) {
     if (cloudIds.has(id) || removedIds.has(id)) continue;
     const local = getLibraryEntry(id);
