@@ -199,7 +199,7 @@ async function persistCloudLibraryEntry(animeId) {
   updateStoredArray(STORAGE.removed, id, !entry);
   const result = await supabase.from("user_lists").upsert({
     user_id: user.id,
-    anime_id: id,
+    anime_id: `shikimori_${id}`,
     status: entry ? entry.status : "removed",
     rating: entry ? cloudRating(entry.rating) : null
   }, { onConflict: "user_id,anime_id" });
@@ -239,7 +239,7 @@ async function loadCloudLibrary(user) {
     if (!/^[1-9]\d{0,14}$/.test(id)) continue;
     removedIds.add(id);
     const result = await supabase.from("user_lists").upsert({
-      user_id: user.id, anime_id: id, status: "removed", rating: null
+      user_id: user.id, anime_id: `shikimori_${id}`, status: "removed", rating: null
     }, { onConflict: "user_id,anime_id" });
     if (activeUser?.id !== user.id || epoch !== authSyncEpoch) return;
     if (!result.error) updateStoredArray(STORAGE.removed, id, false);
