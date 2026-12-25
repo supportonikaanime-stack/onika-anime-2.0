@@ -38,7 +38,7 @@ const STATUS_LABELS = {
   dropped: "Не понравилось",
 };
 const DEFAULT_PROFILE = { name: "Аниме-зритель" };
-const DEFAULT_SETTINGS = { theme: "light", autoplay: false, privateProfile: true };
+const DEFAULT_SETTINGS = { theme: "dark", autoplay: false, privateProfile: true };
 
 let activeController = null;
 let randomController = null;
@@ -110,6 +110,11 @@ function sanitizeLibraryEntry(item) {
 let library = (Array.isArray(storedLibrary) ? storedLibrary : []).map(sanitizeLibraryEntry).filter(Boolean);
 let profile = { ...DEFAULT_PROFILE, ...readStored(scopedStorageKey(STORAGE.profile), {}) };
 let settings = { ...DEFAULT_SETTINGS, ...readStored(STORAGE.settings, {}) };
+// The previous visual release defaulted to a light theme. Move that legacy preference to dark once.
+if (settings.theme === "light") {
+  settings.theme = "dark";
+  persist(STORAGE.settings, settings);
+}
 
 function readStored(key, fallback) {
   try {
