@@ -116,34 +116,47 @@ if (sampleRelease) {
   const releasePayload = await releaseResponse.json();
   if (!releasePayload || typeof releasePayload !== "object") throw new Error("AniLiberty release list returned an unexpected payload.");
   console.log("OK AniLiberty release list");
-  function findEpisodeId(value, depth = 0, seen = new Set()) {
-    if (!value || typeof value !== "object" || depth > 8 || seen.has(value)) return "";
+  function collectEpisodeIds(value, depth = 0, seen = new Set(), insideEpisodeList = false, output = []) {
+    if (!value || typeof value !== "object" || depth > 8 || seen.has(value)) return output;
     seen.add(value);
     if (Array.isArray(value)) {
+      const looksLikeEpisodeList = value.some(item => item && typeof item === "object" &&
+        (item.ordinal != null || item.episode != null || item.sort_order != null));
       for (const item of value) {
-        const found = findEpisodeId(item, depth + 1, seen);
-        if (found) return found;
+        if (looksLikeEpisodeList && item && typeof item === "object") {
+          const candidate = String(item.uuid || item.episode_id || item.id || "");
+          if (/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(candidate)) output.push(candidate);
+        }
+        collectEpisodeIds(item, depth + 1, seen, insideEpisodeList || looksLikeEpisodeList, output);
       }
-      return "";
+      return output;
     }
-    const candidate = String(value.uuid || value.episode_id || value.id || "");
-    if (/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(candidate)) return candidate;
-    for (const item of Object.values(value)) {
-      const found = findEpisodeId(item, depth + 1, seen);
-      if (found) return found;
+    if (insideEpisodeList) {
+      const candidate = String(value.uuid || value.episode_id || value.id || "");
+      if (/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(candidate)) output.push(candidate);
     }
-    return "";
+    for (const [key, item] of Object.entries(value)) {
+      collectEpisodeIds(item, depth + 1, seen, insideEpisodeList || /episodes?/i.test(key), output);
+    }
+    return output;
   }
-  const episodeId = findEpisodeId(releasePayload);
-  if (episodeId) {
+  const episodeIds = [...new Set(collectEpisodeIds(releasePayload))].slice(0, 5);
+  let episodeResolved = false;
+  for (const episodeId of episodeIds) {
     const episodeResponse = await fetch(new URL(`/api/aniliberty/episode/${episodeId}`, API_BASE), { signal: timeout() });
+    console.log(`AniLiberty episode candidate ${episodeId}: HTTP ${episodeResponse.status}`);
+    if (episodeResponse.status === 404) continue;
     if (!episodeResponse.ok) throw new Error(`AniLiberty episode metadata returned HTTP ${episodeResponse.status}`);
     const episodePayload = await episodeResponse.json();
     if (!episodePayload || typeof episodePayload !== "object") throw new Error("AniLiberty episode metadata returned an unexpected payload.");
+    episodeResolved = true;
     console.log("OK AniLiberty episode metadata (HLS stream URL only)");
-  } else {
-    console.log("AniLiberty release has no UUID episode to smoke-test");
+    break;
   }
+  if (episodeIds.length && !episodeResolved) {
+    throw new Error("No episode ID from the selected AniLiberty release resolved through the episode API.");
+  }
+  if (!episodeIds.length) console.log("AniLiberty release has no UUID episode to smoke-test");
 } else {
   console.log("OK AniLiberty search (no matching release to inspect)");
 }
