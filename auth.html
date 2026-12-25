@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f4f2ec">
+  <meta name="description" content="Вход и регистрация OnikaAnime">
+  <title>Аккаунт · OnikaAnime</title>
+  <link rel="stylesheet" href="./src/styles.css">
+  <script type="module" src="./src/auth.js"></script>
+</head>
+<body data-page="auth">
+  <header class="topbar auth-topbar">
+    <a class="brand" href="./index.html"><span class="brand-mark">O</span><span class="brand-word">ONIKA<span>ANIME</span></span></a>
+    <a class="auth-back" href="./index.html">← На главную</a>
+  </header>
+  <main class="auth-page">
+    <section class="auth-panel" aria-labelledby="auth-title">
+      <p class="eyebrow">ТВОЁ ПРОСТРАНСТВО ONIKA</p>
+      <h1 id="auth-title">С возвращением<span class="heading-period">.</span></h1>
+      <p class="auth-description">Войди, чтобы хранить коллекцию и продолжать просмотр на разных устройствах.</p>
+      <div class="auth-tabs">
+        <button type="button" class="auth-tab is-active" data-auth-mode="login">Вход</button>
+        <button type="button" class="auth-tab" data-auth-mode="register">Регистрация</button>
+      </div>
+      <p id="auth-message" class="auth-message" role="status" aria-live="polite"></p>
+      <form id="login-form" class="auth-form" data-auth-panel="login">
+        <label>Email<input name="email" type="email" autocomplete="email" required maxlength="254"></label>
+        <label>Пароль<input name="password" type="password" autocomplete="current-password" required maxlength="1024"></label>
+        <button class="primary-button" type="submit">Войти в аккаунт</button>
+        <button class="auth-text-button" type="button" data-auth-mode="reset">Забыли пароль?</button>
+      </form>
+      <form id="register-form" class="auth-form" data-auth-panel="register" hidden>
+        <label>Отображаемое имя<input name="nickname" type="text" autocomplete="nickname" required minlength="2" maxlength="32"></label>
+        <label>Email<input name="email" type="email" autocomplete="email" required maxlength="254"></label>
+        <label>Пароль<input name="password" type="password" autocomplete="new-password" required minlength="8" maxlength="1024"></label>
+        <button class="primary-button" type="submit">Создать аккаунт</button>
+      </form>
+      <form id="reset-form" class="auth-form" data-auth-panel="reset" hidden>
+        <label>Email<input name="email" type="email" autocomplete="email" required maxlength="254"></label>
+        <button class="primary-button" type="submit">Отправить ссылку</button>
+        <button class="auth-text-button" type="button" data-auth-mode="login">Вернуться ко входу</button>
+      </form>
+      <form id="recovery-form" class="auth-form" data-auth-panel="recovery" hidden>
+        <label>Новый пароль<input name="password" type="password" autocomplete="new-password" required minlength="8" maxlength="1024"></label>
+        <button class="primary-button" type="submit">Сохранить новый пароль</button>
+      </form>
+      <p class="auth-footnote">Данные аккаунта защищены Supabase Auth. Не используй пароль от других сервисов.</p>
+    </section>
+  </main>
+</body>
+</html>
