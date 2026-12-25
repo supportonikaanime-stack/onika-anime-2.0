@@ -34,6 +34,8 @@ function updateHeader(user) {
   currentUser = user || null;
   const link = document.querySelector("#auth-shortcut");
   if (!link) return;
+  const avatar = document.querySelector("#header-avatar");
+  if (avatar) avatar.textContent = Array.from(String(user?.user_metadata?.nickname || user?.email || "O"))[0]?.toLocaleUpperCase("ru-RU") || "O";
   if (currentUser) {
     link.textContent = "Выйти";
     link.href = "#sign-out";
