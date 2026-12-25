@@ -1,4 +1,4 @@
-import { getRelease, getEpisode } from "./api/aniliberty.js";
+import { getRelease, getEpisode, selectHlsStream } from "./api/aniliberty.js";
 import { pullPlayerProgress, savePlayerProgress } from "./api/player-progress.js";
 
 const $ = selector => document.querySelector(selector);
@@ -55,12 +55,32 @@ function clearPlayer() {
   video.removeAttribute("src");
   video.load();
 }
-function validStream(value) {
-  if (typeof value !== "string" || value.length > 4096) return "";
-  try {
-    const url = new URL(value);
-    return url.protocol === "https:" && !url.username && !url.password ? url.href : "";
-  } catch { return ""; }
+function validEpisodeId(value) {
+  return typeof value === "string" &&
+    /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(value);
+}
+function getEpisodeArray(payload) {
+  if (Array.isArray(payload?.episodes)) return payload.episodes;
+  const arrays = [];
+  const seen = new Set();
+  function visit(value, depth = 0) {
+    if (!value || typeof value !== "object" || depth > 8 || seen.has(value)) return;
+    seen.add(value);
+    if (Array.isArray(value)) {
+      if (value.some(item => item && typeof item === "object" &&
+          (item.ordinal != null || item.episode != null || validEpisodeId(item.id)))) arrays.push(value);
+      value.forEach(item => visit(item, depth + 1));
+    } else Object.values(value).forEach(item => visit(item, depth + 1));
+  }
+  visit(payload);
+  return arrays.sort((a, b) => b.length - a.length)[0] || [];
+}
+function normalizeEpisode(item, index) {
+  const id = String(item?.id || item?.uuid || item?.episode_id || "");
+  const ordinal = String(item?.ordinal ?? item?.episode ?? index + 1);
+  const name = typeof item?.name === "string" ? item.name :
+    item?.name?.russian || item?.name?.main || item?.title || "";
+  return { id, ordinal, name: String(name || `Серия ${ordinal}`), duration: Number(item?.duration || 0) };
 }
 function episodeLabel(item) {
   const ordinal = Number(item.ordinal);
@@ -77,7 +97,7 @@ function renderEpisodes(episodes) {
   const progress = readProgress();
   const fragment = document.createDocumentFragment();
   for (const episode of episodes) {
-    if (typeof episode.id !== "string" || !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(episode.id)) continue;
+    if (!validEpisodeId(episode.id)) continue;
     const label = episodeLabel(episode);
     const button = document.createElement("button");
     button.type = "button";
@@ -181,7 +201,7 @@ async function playEpisode(episode) {
   message.textContent = "Получаем данные серии и ссылку на видеопоток…";
   try {
     const data = await getEpisode(episode.id);
-    const stream = validStream(data.hls_1080) || validStream(data.hls_720) || validStream(data.hls_480);
+    const stream = selectHlsStream(data);
     if (!stream) {
       message.textContent = "Список серий получен, но AniLiberty не предоставил доступный HLS-поток для этой серии.";
       return;
@@ -250,7 +270,7 @@ async function init() {
     release = await getRelease(releaseKey);
     const releaseTitle = release?.name?.main || release?.name?.russian || release?.alias || title;
     $("#watch-title").textContent = `${title} · ${releaseTitle}`;
-    currentEpisodes = Array.isArray(release?.episodes) ? release.episodes : [];
+    currentEpisodes = getEpisodeArray(release).map(normalizeEpisode).filter(episode => validEpisodeId(episode.id));
     renderEpisodes(currentEpisodes);
     if (!currentEpisodes.length) message.textContent = "Релиз найден, но список серий пуст.";
     if (activeUser) void syncRemoteProgress();
