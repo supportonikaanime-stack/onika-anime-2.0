@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { listAnime, searchAnime } from "../src/api/shikimori.js";
+import { listAnime, searchAnime, randomAnime } from "../src/api/shikimori.js";
 
 const originalFetch = globalThis.fetch;
 test.afterEach(() => { globalThis.fetch = originalFetch; });
@@ -31,17 +31,68 @@ test("popular list is requested and normalized", async () => {
   assert.equal(anime.poster, "https://shikimori.one/system/animes/example.jpg");
 });
 
-test("search sends a query to Shikimori", async () => {
+test("missing numeric fields remain null instead of becoming zero", async () => {
+  globalThis.fetch = async () => ({
+    ok: true,
+    json: async () => [{ id: 2, name: "Unknown", score: null, episodes: null, episodes_aired: null }]
+  });
+  const [anime] = await listAnime();
+  assert.equal(anime.score, null);
+  assert.equal(anime.episodes, null);
+  assert.equal(anime.episodesAired, null);
+});
+
+test("search sends a query and catalog filters to Shikimori", async () => {
   let request = "";
   globalThis.fetch = async (url) => {
     request = String(url);
     return { ok: true, json: async () => [] };
   };
-  assert.deepEqual(await searchAnime("naruto"), []);
-  assert.equal(new URL(request).searchParams.get("search"), "naruto");
+  assert.deepEqual(await searchAnime("naruto", {
+    kind: "tv", status: "released", score: "8", order: "ranked"
+  }), []);
+  const url = new URL(request);
+  assert.equal(url.searchParams.get("search"), "naruto");
+  assert.equal(url.searchParams.get("kind"), "tv");
+  assert.equal(url.searchParams.get("status"), "released");
+  assert.equal(url.searchParams.get("score"), "8");
+  assert.equal(url.searchParams.get("order"), "ranked");
 });
 
-test("HTTP errors are surfaced", async () => {
+test("random anime uses the random order", async () => {
+  let request = "";
+  globalThis.fetch = async (url) => {
+    request = String(url);
+    return { ok: true, json: async () => [] };
+  };
+  assert.equal(await randomAnime(), null);
+  assert.equal(new URL(request).searchParams.get("order"), "random");
+});
+
+test("invalid filters are ignored and pagination is bounded", async () => {
+  let request = "";
+  globalThis.fetch = async (url) => {
+    request = String(url);
+    return { ok: true, json: async () => [] };
+  };
+  await listAnime({ page: -10, limit: 1000, order: "not-an-order", kind: "not-a-kind", status: "bad", score: 99 });
+  const url = new URL(request);
+  assert.equal(url.searchParams.get("page"), "1");
+  assert.equal(url.searchParams.get("limit"), "50");
+  assert.equal(url.searchParams.get("order"), "popularity");
+  assert.equal(url.searchParams.has("kind"), false);
+  assert.equal(url.searchParams.has("status"), false);
+  assert.equal(url.searchParams.has("score"), false);
+});
+
+test("HTTP errors are surfaced with useful rate-limit messaging", async () => {
+  globalThis.fetch = async () => ({ ok: false, status: 429 });
+  await assert.rejects(() => listAnime(), /ограничил запросы/);
   globalThis.fetch = async () => ({ ok: false, status: 503 });
   await assert.rejects(() => listAnime(), /HTTP 503/);
+});
+
+test("unexpected JSON formats are rejected", async () => {
+  globalThis.fetch = async () => ({ ok: true, json: async () => ({ data: [] }) });
+  await assert.rejects(() => listAnime(), /неожиданный формат/);
 });
