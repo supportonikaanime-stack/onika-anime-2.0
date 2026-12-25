@@ -1,5 +1,6 @@
 import { getRelease, getEpisode, selectHlsStream } from "./api/aniliberty.js";
 import { pullPlayerProgress, savePlayerProgress } from "./api/player-progress.js";
+import { readLocalProgress, writeLocalProgress } from "./api/progress-storage.js";
 
 const $ = selector => document.querySelector(selector);
 const video = $("#watch-video");
@@ -7,6 +8,8 @@ const message = $("#watch-message");
 const episodeRoot = $("#episode-list");
 const PROGRESS_KEY = "onika-watch-progress-v1";
 let activeHls = null;
+let episodeRequestController = null;
+let playRequestVersion = 0;
 let activeEpisode = null;
 let releaseKey = "";
 let animeId = "";
@@ -20,10 +23,7 @@ let remoteSyncPromise = null;
 let remoteSyncUserId = "";
 
 function readProgress() {
-  try {
-    const value = JSON.parse(localStorage.getItem(PROGRESS_KEY) || "{}");
-    return value && typeof value === "object" && !Array.isArray(value) ? value : {};
-  } catch { return {}; }
+  return readLocalProgress(activeUser?.id || null);
 }
 function progressKey(episode) {
   return `${releaseKey}:${String(episode?.ordinal ?? "")}`;
@@ -40,16 +40,28 @@ function saveLocalProgress(episode, force = false) {
     position: Math.max(0, Math.floor(video.currentTime)),
     duration: Math.max(0, Math.floor(duration)),
     updatedAt: now,
-    episodeId: episode.id
+    episodeId: episode.id,
+    animeId,
+    releaseKey,
+    ordinal: String(episode.ordinal),
+    title: $("#watch-title").textContent || "Аниме",
+    releaseId: Number.isSafeInteger(Number(release?.id)) ? Number(release.id) : null,
+    shikimoriId: animeId,
+    total: Number.isInteger(release?.episodes_total) ? release.episodes_total : null
   };
   all[key] = row;
   const entries = Object.entries(all).sort((a,b)=>(Number(b[1]?.updatedAt)||0)-(Number(a[1]?.updatedAt)||0)).slice(0,500);
-  try { localStorage.setItem(PROGRESS_KEY, JSON.stringify(Object.fromEntries(entries))); } catch {}
+  writeLocalProgress(activeUser?.id || null, Object.fromEntries(entries));
   return row;
 }
-function restoreTimecode(position) {
+function restoreTimecode(position, version) {
   if (!Number.isFinite(position) || position <= 0) return;
   const apply = () => {
+    if (version !== playRequestVersion) {
+      video.removeEventListener("loadedmetadata", apply);
+      video.removeEventListener("durationchange", apply);
+      return;
+    }
     if (!Number.isFinite(video.duration) || video.duration <= 0) return;
     if (position < video.duration - 5) {
       try { video.currentTime = position; } catch {}
@@ -66,6 +78,10 @@ function restoreTimecode(position) {
 }
 
 function clearPlayer() {
+  episodeRequestController?.abort();
+  episodeRequestController = null;
+  playRequestVersion++;
+  activeEpisode = null;
   if (activeHls) {
     activeHls.destroy();
     activeHls = null;
@@ -138,23 +154,35 @@ function renderEpisodes(episodes) {
   }
   episodeRoot.append(fragment);
 }
-function remotePayload(episode, row) {
-  const ordinal = String(episode.ordinal);
-  const duration = Math.max(0, Math.floor(row.duration || episode.duration || 0));
-  const position = Math.max(0, Math.floor(row.position || 0));
+function localRemotePayload(row, fallback = {}) {
+  const duration = Math.max(0, Math.floor(Number(row.duration) || 0));
+  const position = Math.max(0, Math.floor(Number(row.position) || 0));
   return {
-    animeId,
-    releaseKey,
-    ordinal,
-    updated: Math.max(1, Math.round(Date.now() - serverClockOffset)),
+    animeId: String(row.animeId || fallback.animeId || ""),
+    releaseKey: String(row.releaseKey || fallback.releaseKey || ""),
+    ordinal: String(row.ordinal || fallback.ordinal || ""),
+    updated: Math.max(1, Math.round(Number(row.updatedAt) - serverClockOffset)),
     position,
     duration,
     done: duration > 0 && position >= duration - Math.max(1, duration * 0.001),
+    title: String(row.title || fallback.title || "Аниме"),
+    releaseId: Number.isSafeInteger(Number(row.releaseId || fallback.releaseId)) ? Number(row.releaseId || fallback.releaseId) : undefined,
+    shikimoriId: String(row.shikimoriId || fallback.shikimoriId || row.animeId || fallback.animeId || ""),
+    total: Number.isInteger(Number(row.total || fallback.total)) && Number(row.total || fallback.total) > 0
+      ? Number(row.total || fallback.total) : undefined
+  };
+}
+function remotePayload(episode, row) {
+  return localRemotePayload({
+    ...row,
+    animeId,
+    releaseKey,
+    ordinal: String(episode.ordinal),
     title: $("#watch-title").textContent || "Аниме",
     releaseId: Number.isSafeInteger(Number(release?.id)) ? Number(release.id) : undefined,
     shikimoriId: animeId,
     total: Number.isInteger(release?.episodes_total) && release.episodes_total > 0 ? release.episodes_total : undefined
-  };
+  });
 }
 async function syncRemoteProgress() {
   const user = activeUser;
@@ -173,25 +201,44 @@ async function syncRemoteProgress() {
       serverClockOffset = Date.now() - result.serverTime;
       const all = readProgress();
       const upload = [];
+      const remoteKeys = new Set();
       for (const row of result.items) {
         const key = `${row.releaseKey}:${String(row.ordinal)}`;
+        remoteKeys.add(key);
         const updatedAt = Number(row.updated) + serverClockOffset;
         const local = all[key];
         if (!local || updatedAt > Number(local.updatedAt || 0)) {
-          all[key] = { position: Number(row.position) || 0, duration: Number(row.duration) || 0, updatedAt };
+          all[key] = {
+            position: Number(row.position) || 0,
+            duration: Number(row.duration) || 0,
+            updatedAt,
+            animeId: String(row.animeId || ""),
+            releaseKey: String(row.releaseKey || ""),
+            ordinal: String(row.ordinal || ""),
+            title: String(row.title || "Аниме"),
+            releaseId: row.releaseId || null,
+            shikimoriId: String(row.shikimoriId || row.animeId || ""),
+            total: row.total || null
+          };
         } else if (Number(local.updatedAt) > updatedAt && upload.length < 12 &&
-                   /^[1-9]\d{0,14}$/.test(String(row.animeId)) &&
+                   /^[1-9]\d{0,14}$/.test(String(local.animeId || row.animeId)) &&
                    /^[A-Za-z0-9_.-]{1,180}$/.test(String(row.releaseKey))) {
-          upload.push({
-            animeId: String(row.animeId), releaseKey: String(row.releaseKey), ordinal: String(row.ordinal),
-            updated: Math.max(1, Math.round(Number(local.updatedAt) - serverClockOffset)),
-            position: Number(local.position) || 0, duration: Number(local.duration) || 0,
-            done: Number(local.duration) > 0 && Number(local.position) >= Number(local.duration) - 1,
-            title: String(row.title || "Аниме")
-          });
+          upload.push(localRemotePayload(local, row));
         }
       }
-      try { localStorage.setItem(PROGRESS_KEY, JSON.stringify(all)); } catch {}
+      for (const [key, local] of Object.entries(all)) {
+        if (upload.length >= 12 || remoteKeys.has(key)) continue;
+        const separator = key.lastIndexOf(":");
+        const fallback = separator > 0
+          ? { releaseKey: key.slice(0, separator), ordinal: key.slice(separator + 1) }
+          : {};
+        const payload = localRemotePayload(local, fallback);
+        if (/^[1-9]\d{0,14}$/.test(payload.animeId) &&
+            /^[A-Za-z0-9_.-]{1,180}$/.test(payload.releaseKey) &&
+            /^\d{1,6}(?:\.\d{1,6})?$/.test(payload.ordinal) &&
+            Number.isSafeInteger(payload.updated) && payload.updated > 0) upload.push(payload);
+      }
+      writeLocalProgress(activeUser?.id || null, all);
       if (upload.length && activeUser?.id === userAtStart) await savePlayerProgress(upload);
       if (currentEpisodes.length) renderEpisodes(currentEpisodes);
       if (activeUser?.id === userAtStart) message.textContent = "Прогресс просмотра синхронизирован с аккаунтом.";
@@ -225,6 +272,9 @@ function saveProgress(force = false) {
 async function playEpisode(episode) {
   saveProgress(true);
   clearPlayer();
+  const version = playRequestVersion;
+  const controller = new AbortController();
+  episodeRequestController = controller;
   activeEpisode = episode;
   lastSavedAt = 0;
   episodeRoot.querySelectorAll("button").forEach(button => {
@@ -232,7 +282,8 @@ async function playEpisode(episode) {
   });
   message.textContent = "Получаем данные серии и ссылку на видеопоток…";
   try {
-    const data = await getEpisode(episode.id);
+    const data = await getEpisode(episode.id, { signal: controller.signal });
+    if (controller.signal.aborted || version !== playRequestVersion) return;
     const stream = selectHlsStream(data);
     if (!stream) {
       message.textContent = "Список серий получен, но AniLiberty не предоставил доступный HLS-поток для этой серии.";
@@ -244,14 +295,17 @@ async function playEpisode(episode) {
     if (window.Hls?.isSupported()) {
       const instance = new window.Hls({ enableWorker: true, lowLatencyMode: false });
       activeHls = instance;
-      restoreTimecode(restore);
+      restoreTimecode(restore, version);
       instance.attachMedia(video);
-      instance.on(window.Hls.Events.MEDIA_ATTACHED, () => instance.loadSource(stream));
+      instance.on(window.Hls.Events.MEDIA_ATTACHED, () => {
+        if (version === playRequestVersion && activeHls === instance) instance.loadSource(stream);
+      });
       instance.on(window.Hls.Events.MANIFEST_PARSED, () => {
+        if (version !== playRequestVersion || activeHls !== instance) return;
         video.play().catch(() => { message.textContent = "Поток готов. Нажми Play для воспроизведения."; });
       });
       instance.on(window.Hls.Events.ERROR, (_event, data) => {
-        if (!data?.fatal || activeHls !== instance) return;
+        if (!data?.fatal || activeHls !== instance || version !== playRequestVersion) return;
         const detail = String(data.details || "");
         const resource = /manifest|level/i.test(detail) ? "HLS-плейлист" :
           /frag|segment/i.test(detail) ? "видеосегменты" :
@@ -264,8 +318,9 @@ async function playEpisode(episode) {
       });
     } else if (nativeHls) {
       video.src = stream;
-      restoreTimecode(restore);
+      restoreTimecode(restore, version);
       video.addEventListener("loadedmetadata", () => {
+        if (version !== playRequestVersion) return;
         video.play().catch(() => { message.textContent = "Поток готов. Нажми Play для воспроизведения."; });
       }, { once: true });
     } else {
@@ -274,7 +329,11 @@ async function playEpisode(episode) {
     }
     message.textContent = restore > 0 ? `Восстанавливаем просмотр с ${Math.floor(restore / 60)} мин.` : "Загружаем видеопоток…";
   } catch (error) {
-    message.textContent = error.message || "Не удалось получить данные серии от AniLiberty.";
+    if (error.name !== "AbortError" && version === playRequestVersion) {
+      message.textContent = error.message || "Не удалось получить данные серии от AniLiberty.";
+    }
+  } finally {
+    if (episodeRequestController === controller) episodeRequestController = null;
   }
 }
 video.addEventListener("timeupdate", () => saveProgress());
@@ -286,6 +345,8 @@ window.addEventListener("onika:auth", event => {
   const next = event.detail?.user || null;
   if (activeUser?.id !== next?.id) {
     activeUser = next;
+    serverClockOffset = 0;
+    lastRemoteSavedAt = 0;
     if (activeUser) void syncRemoteProgress();
   }
 });
