@@ -12,6 +12,11 @@ const previousButton = $("#page-prev");
 const nextButton = $("#page-next");
 const pageIndicator = $("#page-indicator");
 const randomButton = $("#random-anime");
+const kindFilter = $("#filter-kind");
+const statusFilter = $("#filter-status");
+const scoreFilter = $("#filter-score");
+const orderFilter = $("#filter-order");
+const resetFiltersButton = $("#reset-filters");
 const libraryResults = $("#library-results");
 const libraryState = $("#library-state");
 const libraryFilters = $("#library-filters");
@@ -33,6 +38,7 @@ const DEFAULT_PROFILE = { name: "Аниме-зритель" };
 const DEFAULT_SETTINGS = { theme: "dark", autoplay: false, privateProfile: true };
 
 let activeController = null;
+let randomController = null;
 let currentPage = 1;
 let currentQuery = "";
 let currentOrder = "popularity";
@@ -63,6 +69,20 @@ function persist(key, value, messageTarget) {
   }
 }
 function setState(message) { state.textContent = message; }
+function currentFilters() {
+  return {
+    kind: kindFilter.value,
+    status: statusFilter.value,
+    score: scoreFilter.value,
+    order: orderFilter.value || "popularity",
+  };
+}
+function cancelRandomRequest() {
+  randomController?.abort();
+  randomController = null;
+  randomButton.disabled = false;
+  randomButton.innerHTML = '<span aria-hidden="true">✳</span> Удиви меня';
+}
 
 function createPoster(anime, className = "anime-poster") {
   if (anime.poster) {
@@ -252,33 +272,45 @@ function renderFeatured(anime) {
   featured.append(copy, art);
 }
 function updatePagination(totalItems) {
-  pagination.hidden = false;
+  pagination.hidden = totalItems === 0;
   pageIndicator.textContent = `Страница ${currentPage}`;
   previousButton.disabled = currentPage <= 1;
   nextButton.disabled = totalItems < PAGE_SIZE;
 }
-async function loadCatalog({ page = 1, query = currentQuery, order = currentOrder } = {}) {
+async function loadCatalog({ page = 1, query = currentQuery } = {}) {
+  cancelRandomRequest();
   activeController?.abort();
   const controller = new AbortController();
   activeController = controller;
   currentPage = page;
   currentQuery = query;
-  currentOrder = order;
-  heading.textContent = query ? "Результаты поиска" : "Популярные аниме";
+  const filters = currentFilters();
+  currentOrder = filters.order;
+  heading.textContent = query ? "Результаты поиска" : "Популярное аниме";
   setState(query ? "Ищем аниме в Shikimori…" : "Загружаем каталог из Shikimori…");
   results.replaceChildren();
   pagination.hidden = true;
+  previousButton.disabled = true;
+  nextButton.disabled = true;
+  state.dataset.loading = "true";
   try {
+    const options = { page, limit: PAGE_SIZE, ...filters, signal: controller.signal };
     const items = query
-      ? await searchAnime(query, { page, limit: PAGE_SIZE, signal: controller.signal })
-      : await listAnime({ page, limit: PAGE_SIZE, order, signal: controller.signal });
+      ? await searchAnime(query, options)
+      : await listAnime(options);
     if (controller !== activeController) return;
     renderCards(items);
-    setState(items.length ? `Показано аниме: ${items.length}` : "По этому запросу ничего не найдено.");
+    setState(items.length ? `Найдено аниме: ${items.length}` : "Ничего не найдено. Измени запрос или фильтры.");
     updatePagination(items.length);
+    if (!query && page === 1 && items[0]) renderFeatured(items[0]);
   } catch (error) {
     if (error.name === "AbortError" || controller !== activeController) return;
     setState(error.message || "Не удалось загрузить каталог Shikimori.");
+  } finally {
+    if (controller === activeController) {
+      delete state.dataset.loading;
+      previousButton.disabled = currentPage <= 1;
+    }
   }
 }
 function renderLibrary() {
@@ -313,32 +345,36 @@ function applySettings() {
   $("#autoplay-setting").checked = Boolean(settings.autoplay);
   $("#private-setting").checked = settings.privateProfile !== false;
 }
-async function loadFeatured() {
-  try {
-    const items = await listAnime({ page: 1, limit: 1, order: "popularity" });
-    if (items[0]) renderFeatured(items[0]);
-  } catch {
-    // Ошибка баннера не блокирует каталог.
-  }
-}
-
 form.addEventListener("submit", event => {
   event.preventDefault();
-  loadCatalog({ page: 1, query: input.value.trim(), order: "popularity" });
+  loadCatalog({ page: 1, query: input.value.trim() });
+});
+for (const filter of [kindFilter, statusFilter, scoreFilter, orderFilter]) {
+  filter.addEventListener("change", () => loadCatalog({ page: 1 }));
+}
+resetFiltersButton.addEventListener("click", () => {
+  kindFilter.value = "";
+  statusFilter.value = "";
+  scoreFilter.value = "";
+  orderFilter.value = "popularity";
+  input.value = "";
+  loadCatalog({ page: 1, query: "" });
 });
 previousButton.addEventListener("click", () => {
   if (currentPage > 1) loadCatalog({ page: currentPage - 1 });
 });
 nextButton.addEventListener("click", () => loadCatalog({ page: currentPage + 1 }));
 randomButton.addEventListener("click", async () => {
+  activeController?.abort();
+  activeController = null;
+  randomController?.abort();
+  const controller = new AbortController();
+  randomController = controller;
   randomButton.disabled = true;
   randomButton.textContent = "Подбираем…";
-  activeController?.abort();
-  const controller = new AbortController();
-  activeController = controller;
   try {
     const anime = await randomAnime({ signal: controller.signal });
-    if (controller !== activeController) return;
+    if (controller !== randomController) return;
     if (!anime) { setState("Shikimori не вернул случайное аниме."); return; }
     renderFeatured(anime);
     heading.textContent = "Случайное аниме";
@@ -347,11 +383,12 @@ randomButton.addEventListener("click", async () => {
     pagination.hidden = true;
     $("#catalog").scrollIntoView({ behavior: "smooth" });
   } catch (error) {
-    if (error.name !== "AbortError" && controller === activeController) setState(error.message || "Не удалось получить случайное аниме.");
+    if (error.name !== "AbortError" && controller === randomController) setState(error.message || "Не удалось получить случайное аниме.");
   } finally {
-    if (controller === activeController) {
+    if (controller === randomController) {
+      randomController = null;
       randomButton.disabled = false;
-      randomButton.textContent = "🎲 Случайное аниме";
+      randomButton.innerHTML = '<span aria-hidden="true">✳</span> Удиви меня';
     }
   }
 });
@@ -401,6 +438,5 @@ syncNavigation();
 
 applySettings();
 renderProfile();
-loadFeatured();
 loadCatalog();
 renderLibrary();
