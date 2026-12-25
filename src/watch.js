@@ -6,7 +6,6 @@ const $ = selector => document.querySelector(selector);
 const video = $("#watch-video");
 const message = $("#watch-message");
 const episodeRoot = $("#episode-list");
-const PROGRESS_KEY = "onika-watch-progress-v1";
 let activeHls = null;
 let episodeRequestController = null;
 let playRequestVersion = 0;
@@ -24,6 +23,24 @@ let remoteSyncUserId = "";
 
 function readProgress() {
   return readLocalProgress(activeUser?.id || null);
+}
+function autoplayEnabled() {
+  try {
+    const value = JSON.parse(localStorage.getItem("onika-anime-settings-v1") || "{}");
+    return value?.autoplay === true;
+  } catch {
+    return false;
+  }
+}
+function startPlaybackWhenReady(version) {
+  if (version !== playRequestVersion) return;
+  if (!autoplayEnabled()) {
+    message.textContent = "Поток готов. Нажми Play для воспроизведения.";
+    return;
+  }
+  video.play().catch(() => {
+    if (version === playRequestVersion) message.textContent = "Поток готов. Нажми Play для воспроизведения.";
+  });
 }
 function progressKey(episode) {
   return `${releaseKey}:${String(episode?.ordinal ?? "")}`;
@@ -302,7 +319,7 @@ async function playEpisode(episode) {
       });
       instance.on(window.Hls.Events.MANIFEST_PARSED, () => {
         if (version !== playRequestVersion || activeHls !== instance) return;
-        video.play().catch(() => { message.textContent = "Поток готов. Нажми Play для воспроизведения."; });
+        startPlaybackWhenReady(version);
       });
       instance.on(window.Hls.Events.ERROR, (_event, data) => {
         if (!data?.fatal || activeHls !== instance || version !== playRequestVersion) return;
@@ -321,7 +338,7 @@ async function playEpisode(episode) {
       restoreTimecode(restore, version);
       video.addEventListener("loadedmetadata", () => {
         if (version !== playRequestVersion) return;
-        video.play().catch(() => { message.textContent = "Поток готов. Нажми Play для воспроизведения."; });
+        startPlaybackWhenReady(version);
       }, { once: true });
     } else {
       message.textContent = "Браузер не поддерживает HLS-воспроизведение.";
