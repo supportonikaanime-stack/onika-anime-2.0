@@ -5,9 +5,8 @@ function safeImageUrl(value) {
   if (typeof value !== "string" || !value) return "";
   try {
     const url = new URL(value.startsWith("//") ? `https:${value}` : value, "https://shikimori.one");
-    return url.protocol === "https:" && (url.hostname === IMAGE_HOST || url.hostname.endsWith(`. ${IMAGE_HOST}`.replace(" ", "")))
-      ? url.href
-      : "";
+    const trustedHost = url.hostname === IMAGE_HOST || url.hostname.endsWith(`.${IMAGE_HOST}`);
+    return url.protocol === "https:" && trustedHost ? url.href : "";
   } catch {
     return "";
   }
@@ -54,15 +53,10 @@ export async function listAnime({ page = 1, limit = 12, order = "popularity", se
     throw new Error("Не удалось связаться с Shikimori. Возможна сетевая ошибка или ограничение CORS.", { cause: error });
   }
 
-  if (!response.ok) {
-    throw new Error(`Shikimori вернул HTTP ${response.status}.`);
-  }
+  if (!response.ok) throw new Error(`Shikimori вернул HTTP ${response.status}.`);
 
   const payload = await response.json();
-  if (!Array.isArray(payload)) {
-    throw new Error("Shikimori вернул неожиданный формат каталога.");
-  }
-
+  if (!Array.isArray(payload)) throw new Error("Shikimori вернул неожиданный формат каталога.");
   return payload.map(normalizeAnime).filter(Boolean);
 }
 
