@@ -43,11 +43,48 @@ let currentPage = 1;
 let currentQuery = "";
 let currentOrder = "popularity";
 let libraryFilter = "all";
+let filterChangeTimer = null;
 let lastCatalogItems = [];
 const storedLibrary = readStored(STORAGE.library, []);
-let library = (Array.isArray(storedLibrary) ? storedLibrary : []).filter(item =>
-  item && item.anime && item.anime.id != null && item.status in STATUS_LABELS
-);
+function safeShikimoriUrl(value) {
+  if (typeof value !== "string" || !value) return "";
+  try {
+    const url = new URL(value, "https://shikimori.one");
+    const hostAllowed = url.hostname === "shikimori.one" || url.hostname.endsWith(".shikimori.one");
+    return url.protocol === "https:" && hostAllowed ? url.href : "";
+  } catch {
+    return "";
+  }
+}
+function sanitizeLibraryEntry(item) {
+  if (!item || typeof item !== "object" || !item.anime || typeof item.anime !== "object") return null;
+  const source = item.anime;
+  const id = source.id == null ? "" : String(source.id);
+  const title = typeof source.title === "string" ? source.title.trim().slice(0, 300) : "";
+  if (!id || !title || !Object.hasOwn(STATUS_LABELS, item.status)) return null;
+  const score = source.score == null ? null : Number(source.score);
+  const episodes = source.episodes == null ? null : Number(source.episodes);
+  const rating = item.rating == null ? null : Number(item.rating);
+  return {
+    anime: {
+      id,
+      title,
+      originalTitle: typeof source.originalTitle === "string" ? source.originalTitle.slice(0, 300) : "",
+      score: Number.isFinite(score) && score >= 0 && score <= 10 ? score : null,
+      year: typeof source.year === "string" ? source.year.slice(0, 4) : null,
+      kind: typeof source.kind === "string" ? source.kind : "",
+      status: typeof source.status === "string" ? source.status : "",
+      episodes: Number.isFinite(episodes) && episodes >= 0 ? episodes : null,
+      episodesAired: null,
+      poster: safeShikimoriUrl(source.poster),
+      url: safeShikimoriUrl(source.url),
+    },
+    status: item.status,
+    rating: Number.isInteger(rating) && rating >= 1 && rating <= 10 ? rating : null,
+    updatedAt: typeof item.updatedAt === "string" ? item.updatedAt : "",
+  };
+}
+let library = (Array.isArray(storedLibrary) ? storedLibrary : []).map(sanitizeLibraryEntry).filter(Boolean);
 let profile = { ...DEFAULT_PROFILE, ...readStored(STORAGE.profile, {}) };
 let settings = { ...DEFAULT_SETTINGS, ...readStored(STORAGE.settings, {}) };
 
@@ -340,7 +377,7 @@ function renderLibrary() {
   libraryResults.append(fragment);
 }
 function renderProfile() {
-  const name = String(profile.name || DEFAULT_PROFILE.name).trim() || DEFAULT_PROFILE.name;
+  const name = String(profile.name || DEFAULT_PROFILE.name).trim().slice(0, 32) || DEFAULT_PROFILE.name;
   $("#profile-heading").textContent = name;
   $("#profile-name").value = name;
   const initial = Array.from(name)[0]?.toLocaleUpperCase("ru-RU") || "O";
@@ -366,7 +403,10 @@ form.addEventListener("submit", event => {
   loadCatalog({ page: 1, query: input.value.trim() });
 });
 for (const filter of [kindFilter, statusFilter, scoreFilter, orderFilter]) {
-  filter.addEventListener("change", () => loadCatalog({ page: 1 }));
+  filter.addEventListener("change", () => {
+    clearTimeout(filterChangeTimer);
+    filterChangeTimer = setTimeout(() => loadCatalog({ page: 1 }), 350);
+  });
 }
 resetFiltersButton.addEventListener("click", () => {
   kindFilter.value = "";
