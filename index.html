@@ -4,27 +4,37 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#100d18">
-  <meta name="description" content="OnikaAnime — популярные аниме, рекомендации и каталог.">
-  <title>OnikaAnime — популярные аниме</title>
+  <meta name="description" content="OnikaAnime — популярные аниме, каталог и личная библиотека.">
+  <title>OnikaAnime — аниме-каталог</title>
   <link rel="stylesheet" href="./src/styles.css">
   <script type="module" src="./src/main.js"></script>
 </head>
 <body>
   <header class="topbar">
-    <a class="brand" href="./" aria-label="OnikaAnime, главная">ONIKA<span>ANIME</span></a>
+    <a class="brand" href="#home" aria-label="OnikaAnime, главная">ONIKA<span>ANIME</span></a>
     <nav aria-label="Основная навигация">
-      <a href="#home" aria-current="page">Главная</a><a href="#catalog">Каталог</a>
+      <a href="#home" data-view="home" class="nav-link is-active">Главная</a>
+      <a href="#catalog" data-view="catalog" class="nav-link">Каталог</a>
+      <a href="#my" data-view="my" class="nav-link">Моё</a>
     </nav>
     <a class="github-link" href="https://github.com/supportonikaanime-stack/onika-anime-2.0">GitHub</a>
   </header>
   <main id="app">
-    <section class="featured" id="home" aria-label="Популярное аниме">
+    <section class="featured" id="home">
       <div id="featured-content" class="featured-content">
         <div class="featured-copy"><p class="eyebrow">ONIKAANIME</p><h1>Открывай новые миры</h1><p class="featured-meta">Загружаем популярные аниме…</p></div>
       </div>
+      <div class="hero-actions">
+        <button id="random-anime" class="secondary-button" type="button">🎲 Случайное аниме</button>
+        <a class="text-link" href="#catalog">Перейти в каталог ↓</a>
+      </div>
     </section>
+
     <section class="section" id="catalog">
-      <div class="section-heading"><div><p class="eyebrow">ВЫБИРАЙ СЛЕДУЮЩУЮ ИСТОРИЮ</p><h2 id="catalog-title">Популярные аниме</h2></div><span class="status">Данные Shikimori</span></div>
+      <div class="section-heading">
+        <div><p class="eyebrow">ВЫБИРАЙ СЛЕДУЮЩУЮ ИСТОРИЮ</p><h2 id="catalog-title">Популярные аниме</h2></div>
+        <span class="status">Данные Shikimori</span>
+      </div>
       <form id="search-form" class="search">
         <label class="sr-only" for="anime-search">Название аниме</label>
         <input id="anime-search" type="search" placeholder="Поиск по названию…" autocomplete="off">
@@ -32,9 +42,29 @@
       </form>
       <div id="catalog-state" class="state" role="status" aria-live="polite">Загружаем каталог…</div>
       <div id="catalog-results" class="grid" aria-live="polite"></div>
-      <button id="load-more" class="load-more" type="button" hidden>Показать ещё</button>
+      <div id="pagination" class="pagination" hidden>
+        <button id="page-prev" class="secondary-button" type="button">← Назад</button>
+        <span id="page-indicator" aria-live="polite">Страница 1</span>
+        <button id="page-next" class="secondary-button" type="button">Дальше →</button>
+      </div>
+    </section>
+
+    <section class="section my-section" id="my">
+      <div class="section-heading">
+        <div><p class="eyebrow">ТВОЯ ЛИЧНАЯ БИБЛИОТЕКА</p><h2>Моё аниме</h2></div>
+        <span class="status">Сохраняется в этом браузере</span>
+      </div>
+      <div class="library-filters" id="library-filters" aria-label="Фильтр личной библиотеки">
+        <button type="button" class="filter-chip is-active" data-status="all">Все</button>
+        <button type="button" class="filter-chip" data-status="watching">Смотрю</button>
+        <button type="button" class="filter-chip" data-status="completed">Просмотрено</button>
+        <button type="button" class="filter-chip" data-status="planned">В планах</button>
+        <button type="button" class="filter-chip" data-status="dropped">Не понравилось</button>
+      </div>
+      <p id="library-state" class="state">Добавляй аниме в свою библиотеку из карточек каталога.</p>
+      <div id="library-results" class="grid"></div>
     </section>
   </main>
-  <footer>OnikaAnime 2.0 <span>Каталог Shikimori · MVP в разработке</span></footer>
+  <footer>OnikaAnime 2.0 <span>Каталог Shikimori · личная библиотека MVP</span></footer>
 </body>
 </html>
