@@ -3,6 +3,11 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "scripts": { "test": "node --test", "dev": "node scripts/dev-server.mjs" },
-  "engines": { "node": ">=20" }
+  "scripts": {
+    "test": "node --check src/main.js && node --check src/auth.js && node --check src/anime.js && node --check src/watch.js && node --check src/api/shikimori.js && node --check src/api/aniliberty.js && node --check src/api/player-progress.js && node --check src/api/supabase.js && node --test",
+    "dev": "node scripts/dev-server.mjs"
+  },
+  "engines": {
+    "node": ">=20"
+  }
 }
