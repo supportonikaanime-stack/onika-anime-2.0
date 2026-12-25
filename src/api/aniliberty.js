@@ -37,8 +37,22 @@ export async function searchReleases(query, options = {}) {
   const value = typeof query === "string" ? query.trim().slice(0, 256) : "";
   if (!value) return [];
   const payload = await requestJson(`/api/aniliberty/search?query=${encodeURIComponent(value)}`, options);
-  if (!Array.isArray(payload)) throw new Error("AniLiberty вернул неожиданный формат списка релизов.");
-  return payload;
+  const arrays = [];
+  const seen = new Set();
+  function visit(value, depth = 0) {
+    if (!value || typeof value !== "object" || depth > 8 || seen.has(value)) return;
+    seen.add(value);
+    if (Array.isArray(value)) {
+      if (value.length && value.some(item => item && typeof item === "object") &&
+          value.some(item => item.id != null || item.alias || item.release_id)) arrays.push(value);
+      value.forEach(item => visit(item, depth + 1));
+    } else Object.values(value).forEach(item => visit(item, depth + 1));
+  }
+  visit(payload);
+  if (Array.isArray(payload)) return payload;
+  if (arrays.length) return arrays.sort((a, b) => b.length - a.length)[0];
+  if (payload && typeof payload === "object") return [payload];
+  throw new Error("AniLiberty вернул неожиданный формат списка релизов.");
 }
 export async function getRelease(key, options = {}) {
   const value = String(key ?? "");
@@ -51,4 +65,30 @@ export async function getEpisode(id, options = {}) {
     throw new Error("Некорректный идентификатор серии.");
   }
   return requestJson(`/api/aniliberty/episode/${encodeURIComponent(value)}`, { ...options, timeout: 12000 });
+}
+
+export function selectHlsStream(payload) {
+  const streams = new Map();
+  const visited = new Set();
+  function walk(value, path = "", depth = 0) {
+    if (!value || typeof value !== "object" || depth > 8 || visited.has(value)) return;
+    visited.add(value);
+    for (const [key, child] of Object.entries(value)) {
+      const label = path ? `${path}_${key}` : key;
+      if (typeof child !== "string") {
+        walk(child, label, depth + 1);
+        continue;
+      }
+      if (!child.trim() || /(^|_)(preview|thumbnail|poster|sprite|trailer|teaser|opening|ending)(_|$)/i.test(label)) continue;
+      if (!/\\.m3u8(?:[?#]|$)/i.test(child) && !/hls|m3u8/i.test(label)) continue;
+      let url;
+      try { url = new URL(child, "https://aniliberty.top/api/v1/"); } catch { continue; }
+      if (url.protocol !== "https:" || url.username || url.password) continue;
+      const height = Number(label.match(/(?:^|_)(2160|1440|1080|720|576|540|480|360|288|240)(?:p)?(?:_|$)/i)?.[1]) || 0;
+      const previous = streams.get(url.href);
+      if (!previous || height > previous.height) streams.set(url.href, { url: url.href, height });
+    }
+  }
+  walk(payload);
+  return [...streams.values()].sort((a, b) => b.height - a.height)[0]?.url || "";
 }
