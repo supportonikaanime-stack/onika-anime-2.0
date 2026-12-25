@@ -54,7 +54,7 @@ let settings = { ...DEFAULT_SETTINGS, ...readStored(STORAGE.settings, {}) };
 function readStored(key, fallback) {
   try {
     const value = JSON.parse(localStorage.getItem(key) || "null");
-    return value && typeof value === "object" ? value : fallback;
+    return value && typeof value === "object" && !Array.isArray(value) ? value : fallback;
   } catch {
     return fallback;
   }
@@ -68,7 +68,22 @@ function persist(key, value, messageTarget) {
     return false;
   }
 }
-function setState(message) { state.textContent = message; }
+function setState(message) {
+  state.replaceChildren(document.createTextNode(message));
+  state.removeAttribute("data-error");
+}
+function showCatalogError(error, request) {
+  state.replaceChildren();
+  const message = document.createElement("span");
+  message.textContent = error.message || "Не удалось загрузить каталог Shikimori.";
+  const retry = document.createElement("button");
+  retry.type = "button";
+  retry.className = "inline-retry";
+  retry.textContent = "Повторить";
+  retry.addEventListener("click", () => loadCatalog(request), { once: true });
+  state.append(message, retry);
+  state.dataset.error = "true";
+}
 function currentFilters() {
   return {
     kind: kindFilter.value,
@@ -90,8 +105,9 @@ function createPoster(anime, className = "anime-poster") {
     image.className = className;
     image.src = anime.poster;
     image.alt = `Постер: ${anime.title}`;
-    image.loading = "lazy";
+    image.loading = className === "featured-poster" ? "eager" : "lazy";
     image.decoding = "async";
+    if (className === "featured-poster") image.fetchPriority = "high";
     image.referrerPolicy = "no-referrer";
     image.addEventListener("error", () => {
       const fallback = document.createElement("div");
@@ -305,7 +321,7 @@ async function loadCatalog({ page = 1, query = currentQuery } = {}) {
     if (!query && page === 1 && items[0]) renderFeatured(items[0]);
   } catch (error) {
     if (error.name === "AbortError" || controller !== activeController) return;
-    setState(error.message || "Не удалось загрузить каталог Shikimori.");
+    showCatalogError(error, { page, query });
   } finally {
     if (controller === activeController) {
       delete state.dataset.loading;
@@ -367,6 +383,11 @@ nextButton.addEventListener("click", () => loadCatalog({ page: currentPage + 1 }
 randomButton.addEventListener("click", async () => {
   activeController?.abort();
   activeController = null;
+  delete state.dataset.loading;
+  previousButton.disabled = currentPage <= 1;
+  nextButton.disabled = true;
+  pagination.hidden = true;
+  setState("Подбираем случайное аниме…");
   randomController?.abort();
   const controller = new AbortController();
   randomController = controller;
