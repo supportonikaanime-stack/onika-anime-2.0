@@ -61,7 +61,7 @@ test("fresh catalog response is cached under the exact page and filters", async 
   const response = await worker.fetch(request, {}, context());
   assert.equal(response.status, 200);
   assert.deepEqual(await response.json(), [{ id: 17, russian: "Тест" }]);
-  assert.ok(target.includes("/api/api/animes?page=2"));
+  assert.ok(target.includes("/api/animes?page=2"));
   assert.equal(cache.values.size, 1);
   assert.ok([...cache.values.keys()][0].includes("page=2&limit=1&order=ranked&censored=true"));
 });
